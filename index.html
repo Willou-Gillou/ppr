@@ -77,12 +77,15 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .lk-legend span::before{content:"";display:inline-block;width:18px;height:3px;margin-right:6px;vertical-align:middle;background:var(--lk)}
 #split[data-pos=off]~.lk-legend{display:none}
 .g-links .hit{stroke:transparent;stroke-width:9;pointer-events:stroke;cursor:pointer}.g-links .hit:hover{stroke:rgba(192,57,43,.35)}
-.g-links .temp{stroke:var(--accent);stroke-dasharray:5 4}
+.g-links .temp{stroke:var(--lk,var(--accent));stroke-dasharray:5 4}
+.g-links .aim{fill:var(--lk);stroke:#fff;stroke-width:2}
+.linking .g-handle{visibility:hidden}.linking .g-links{z-index:3}.linking .g-links .hit{pointer-events:none}
 .g-bar{cursor:grab;touch-action:none}
 .g-track .g-bar{z-index:3}
 .g-grip{position:absolute;top:0;bottom:0;width:30%;max-width:7px;cursor:ew-resize}
 .g-grip.l{left:0}.g-grip.r{right:0}
-.g-handle{position:absolute;z-index:3;top:calc(50% - 5px);width:10px;height:10px;margin-left:2px;box-sizing:border-box;border-radius:50%;border:2px solid var(--accent);background:#fff;opacity:0;cursor:crosshair;touch-action:none}
+.g-handle{position:absolute;z-index:3;top:calc(50% - 5px);width:10px;height:10px;box-sizing:border-box;border-radius:50%;border:2px solid var(--accent);background:#fff;opacity:0;cursor:crosshair;touch-action:none}
+.g-handle.s{margin-left:-12px}.g-handle.e{margin-left:2px}
 .g-row:hover .g-handle{opacity:1}
 @media (hover:none){.g-handle{opacity:1}}
 .g-tip{position:fixed;z-index:20;pointer-events:none;background:#111827;color:#fff;font-size:11px;padding:4px 8px;border-radius:6px;white-space:nowrap}
@@ -128,7 +131,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.18 · test</span>
+  <span class="brand-ver">v0.0.19 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -161,7 +164,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <div id="right"><div id="gantt"></div></div>
   </div>
   <div class="lk-legend" aria-label="Couleurs des liaisons"><span class="lk-FD">FD : fin → début</span><span class="lk-DD">DD : début → début</span><span class="lk-FF">FF : fin → fin</span></div>
-  <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond au bout d'une barre vers une autre tâche. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
+  <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond du début ou de la fin d'une barre vers le début ou la fin d'une autre. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
 </section>
 
 <section class="view" id="v-macro" hidden>
@@ -758,7 +761,8 @@ function renderGantt() {
   if (!list.length) { box.textContent = 'Aucune tâche.'; return; }
   const all = summary([{level:0}, ...list], 0);
   const min = parse(all.start), max = parse(all.end);
-  const from = new Date(Date.UTC(min.getUTCFullYear(), min.getUTCMonth(), 1));
+  const begin = addDays(min, -4);
+  const from = new Date(Date.UTC(begin.getUTCFullYear(), begin.getUTCMonth(), 1));
   const end = addDays(max, 14); // marge pour allonger ou décaler à la souris
   const to = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 1));
   span = {from, to};
@@ -773,7 +777,7 @@ function renderGantt() {
   }
   const row = (label, s, e, cls, color, zones = '', id = '') => {
     const left = pct(parse(s)), width = pct(addDays(parse(e), 1)) - left;
-    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:${color}"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar" title="${esc(label)} : ${s} → ${e}" style="left:${left}%;width:${width}%">${id && cls !== 'g-phase' ? '<i class="g-grip l"></i><i class="g-grip r"></i>' : ''}</div>${id ? `<i class="g-handle" style="left:${left + width}%" title="Glisser vers une autre tâche pour la relier"></i>` : ''}${left + width < 80 ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>` : ''}</div></div>`;
+    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:${color}"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar" title="${esc(label)} : ${s} → ${e}" style="left:${left}%;width:${width}%">${id && cls !== 'g-phase' ? '<i class="g-grip l"></i><i class="g-grip r"></i>' : ''}</div>${id ? `<i class="g-handle s" style="left:${left}%" title="Relier depuis le début"></i><i class="g-handle e" style="left:${left + width}%" title="Relier depuis la fin"></i>` : ''}${left + width < 80 ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>` : ''}</div></div>`;
   };
   const wbs = numbering(list), color = phaseColors(list), parents = [];
   box.innerHTML = `<div class="g-row g-axis"><div class="g-name">Tâche</div><div class="g-track">${axis}</div></div>` +
@@ -848,14 +852,30 @@ function follow(move, done) {
   const cancel = ev => { if (ev.key === 'Escape') stop(); };
   addEventListener('pointermove', move); addEventListener('pointerup', stop); addEventListener('pointercancel', stop); addEventListener('keydown', cancel);
 }
-function dragLink(from) {
-  const o = $('#gantt').getBoundingClientRect(), a = barBox(from);
-  const line = SVG('path', {class: 'temp'}); $('.g-links').append(line);
-  follow(ev => line.setAttribute('d', `M${a.r} ${a.y}L${ev.clientX - o.left} ${ev.clientY - o.top}`), ev => {
-    line.remove();
-    if (!ev) return;
-    const to = +document.elementFromPoint(ev.clientX, ev.clientY)?.closest('#gantt .g-row')?.dataset.id;
-    if (to && to !== from) attempt(() => link(from, to));
+// le rond d'où l'on part donne le début du type, la moitié de barre visée en donne la fin (pas de début → fin)
+function dragLink(from, side) {
+  const o = $('#gantt').getBoundingClientRect(), a = barBox(from), x0 = side === 'F' ? a.r : a.l;
+  const line = SVG('path', {class: 'temp'}), aim = SVG('circle', {class: 'aim', r: 6}); $('.g-links').append(line); $('#gantt').classList.add('linking');
+  const tip = document.createElement('div'); tip.className = 'g-tip';
+  let target = null;
+  follow(ev => {
+    const row = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('#gantt .g-row[data-id]');
+    const to = +row?.dataset.id, box = to && to !== from ? barBox(to) : null;
+    let x = ev.clientX - o.left, y = ev.clientY - o.top;
+    target = null;
+    if (box) {
+      const type = side === 'D' ? 'DD' : x < (box.l + box.r) / 2 ? 'FD' : 'FF';
+      target = {to, type}; x = type === 'FF' ? box.r : box.l; y = box.y;
+      aim.setAttribute('cx', x); aim.setAttribute('cy', y); aim.setAttribute('class', 'aim lk-' + type); $('.g-links').append(aim);
+      tip.textContent = {FD: 'FD : fin → début', DD: 'DD : début → début', FF: 'FF : fin → fin'}[type];
+      tip.style.left = ev.clientX + 12 + 'px'; tip.style.top = ev.clientY + 14 + 'px';
+      document.body.append(tip);
+    } else { aim.remove(); tip.remove(); }
+    line.setAttribute('class', 'temp' + (target ? ' lk-' + target.type : ''));
+    line.setAttribute('d', `M${x0} ${a.y}L${x} ${y}`);
+  }, ev => {
+    line.remove(); aim.remove(); tip.remove(); $('#gantt').classList.remove('linking');
+    if (ev && target) attempt(() => link(from, target.to, target.type));
   });
 }
 // dates proposées pour un déplacement de « delta » jours calendaires (mode : move, start ou end)
@@ -880,12 +900,12 @@ function proposal(i, mode, delta) {
 function dragBar(e, id, mode) {
   const bar = e.target.closest('.g-bar'), i = state.tasks.findIndex(t => t.id === id), x0 = e.clientX;
   const total = (span.to - span.from) / 864e5, px = bar.parentElement.getBoundingClientRect().width / total;
-  const handle = bar.parentElement.querySelector('.g-handle'), style = bar.getAttribute('style'), at = handle.style.left;
+  const [hs, he] = bar.parentElement.querySelectorAll('.g-handle'), style = bar.getAttribute('style'), at = [hs.style.left, he.style.left];
   const tip = document.createElement('div'); tip.className = 'g-tip';
   let p = null;
   const put = (s, end) => {
     const left = (parse(s) - span.from) / 864e5 / total * 100, width = (addDays(parse(end), 1) - parse(s)) / 864e5 / total * 100;
-    bar.style.left = left + '%'; bar.style.width = width + '%'; handle.style.left = left + width + '%'; drawLinks();
+    bar.style.left = left + '%'; bar.style.width = width + '%'; hs.style.left = left + '%'; he.style.left = left + width + '%'; drawLinks();
   };
   follow(ev => {
     if (!p && Math.abs(ev.clientX - x0) < 4) return; // un simple clic ne change rien
@@ -895,7 +915,7 @@ function dragBar(e, id, mode) {
     tip.style.left = ev.clientX + 12 + 'px'; tip.style.top = ev.clientY + 14 + 'px';
     document.body.append(tip);
   }, ev => {
-    tip.remove(); bar.setAttribute('style', style); handle.style.left = at; drawLinks();
+    tip.remove(); bar.setAttribute('style', style); [hs.style.left, he.style.left] = at; drawLinks();
     if (!ev || !p) return;
     const t = state.tasks[i];
     const ids = new Set(state.tasks.slice(i, branchEnd(state.tasks, i)).map(x => x.id));
@@ -918,7 +938,7 @@ $('#gantt').addEventListener('pointerdown', e => {
   const handle = e.target.closest('.g-handle'), bar = e.target.closest('.g-bar');
   if (!handle && !bar) return;
   e.preventDefault();
-  if (handle) dragLink(id);
+  if (handle) dragLink(id, handle.classList.contains('e') ? 'F' : 'D');
   else dragBar(e, id, e.target.classList.contains('l') ? 'start' : e.target.classList.contains('r') ? 'end' : 'move');
 });
 $('#gantt').addEventListener('click', e => {
