@@ -62,7 +62,10 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 #split{display:flex;align-items:flex-start;max-height:68vh;overflow-y:auto;border:1px solid var(--line);border-radius:8px;--sy:0px}
 #left{flex:none;width:64%;min-width:320px;max-width:85%;overflow-x:auto;resize:horizontal;border-right:3px solid #d3d8df}
 #right{flex:1;min-width:0;overflow-x:auto}
-.seg[hidden]{display:none}
+/* le choix de position est un onglet accroché au-dessus du Gantt */
+.gantt-head{position:relative;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;min-height:32px}
+.gantt-head h2{align-self:center;margin:0}
+.gantt-head .seg{border-radius:9px 9px 0 0;padding-bottom:2px;white-space:nowrap}
 .seg{display:inline-flex;gap:2px;padding:2px;background:#e8ebef;border-radius:9px}
 .seg-label{align-self:center;padding:0 6px;color:var(--mute);font-size:11px;font-weight:700}
 .seg button{border:0;background:transparent;border-radius:7px;padding:4px 10px}
@@ -152,16 +155,17 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="seg" id="ganttSeg" role="group" aria-label="Position de l'aperçu Gantt"><span class="seg-label">Gantt</span>
-    <button data-gantt="top">Dessus</button><button data-gantt="right">À droite</button><button data-gantt="off">Masqué</button>
-  </span>
-  <span class="brand-ver">v0.0.26 · test</span>
+  <span class="brand-ver">v0.0.27 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
 
 <section class="view" id="v-table">
-  <h2>Tâches et affectations</h2>
+  <div class="gantt-head"><h2>Tâches et affectations</h2>
+  <span class="seg" id="ganttSeg" role="group" aria-label="Position de l'aperçu Gantt"><span class="seg-label">Gantt</span>
+    <button data-gantt="top">Dessus</button><button data-gantt="right">À droite</button><button data-gantt="off">Masqué</button>
+  </span>
+  </div>
   <div id="split">
     <div id="left"><table id="tasks"></table>
       <button id="bAddEnd" class="add-end">＋ Ajouter une ligne</button></div>
@@ -817,7 +821,6 @@ $('#file').onchange = async e => {
   } catch (err) { alert('Fichier PPR invalide.'); }
 };
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
-  $('#ganttSeg').hidden = b.dataset.view !== 'table';
   document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-selected', x === b));
   document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + b.dataset.view);
 });
@@ -1026,11 +1029,22 @@ $('#gantt').addEventListener('click', e => {
 $('#split').addEventListener('scroll', e => e.target.style.setProperty('--sy', e.target.scrollTop + 'px'), true);
 new ResizeObserver(align).observe($('#tasks'));
 const GANTT_KEY = 'ppr.gantt';
+// à droite, l'onglet commence au bord gauche du Gantt ; sinon il reste à droite, au-dessus
+function placeGanttTab() {
+  const seg = $('#ganttSeg'), head = seg.parentElement;
+  seg.style.position = seg.style.left = '';
+  if ($('#split').dataset.pos !== 'right' || !head.offsetWidth || matchMedia('(max-width:900px)').matches) return;
+  const left = $('#right').getBoundingClientRect().left - head.getBoundingClientRect().left;
+  seg.style.position = 'absolute';
+  seg.style.left = Math.max(0, Math.min(left, head.offsetWidth - seg.offsetWidth)) + 'px';
+}
+for (const el of [$('#left'), $('#right')]) new ResizeObserver(placeGanttTab).observe(el);
 function setGantt(pos) {
   if (!['top', 'right', 'off'].includes(pos)) pos = 'right';
   $('#split').dataset.pos = pos;
   for (const el of [$('#split'), $('#left'), $('#right')]) { el.scrollTop = 0; el.style.removeProperty('--sy'); }
   document.querySelectorAll('[data-gantt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.gantt === pos));
+  placeGanttTab();
   try { localStorage.setItem(GANTT_KEY, pos); } catch (e) {}
   align();
 }
