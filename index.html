@@ -48,11 +48,11 @@ input[type=checkbox]:checked{background:var(--accent)}input[type=checkbox]:check
 .act{display:flex;align-items:center;gap:2px;min-width:220px}.act input{font-weight:inherit}
 .tg{border:0;background:none;padding:0;width:20px;flex:none;color:var(--accent)}
 button.add-end{display:block;width:100%;border:0;border-radius:0;background:none;color:var(--accent);text-align:left;padding:8px 12px;position:sticky;left:0}button.add-end:hover{background:#fff5f5}
-#grid td,#grid th{min-width:34px;text-align:center;border-right:1px solid #f0f0f0;padding:5px 4px}
-#grid .res{position:sticky;left:0;background:#fff;text-align:left;min-width:140px;z-index:1}
-#grid th.res{z-index:3;background:#f8f8f8}
-#grid .off,#grid th.off{background:#eceef2}
-#grid .add,.legend .add{background:#fff3a3}#grid .mod,.legend .mod{background:#ffbf80}#grid .del,.legend .del{background:#ff9c9c}#grid .ret,.legend .ret{background:#9fc5ff}
+:is(#grid,#sgrid) td,:is(#grid,#sgrid) th{min-width:34px;text-align:center;border-right:1px solid #f0f0f0;padding:5px 4px}
+:is(#grid,#sgrid) .res{position:sticky;left:0;background:#fff;text-align:left;min-width:140px;z-index:1}
+:is(#grid,#sgrid) th.res{z-index:3;background:#f8f8f8}
+:is(#grid,#sgrid) .off,:is(#grid,#sgrid) th.off{background:#eceef2}
+:is(#grid,#sgrid) .add,.legend .add{background:#fff3a3}:is(#grid,#sgrid) .mod,.legend .mod{background:#ffbf80}:is(#grid,#sgrid) .del,.legend .del{background:#ff9c9c}:is(#grid,#sgrid) .ret,.legend .ret{background:#9fc5ff}
 .over{font-weight:700;text-decoration:underline}
 .legend span{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600}
 .mute{color:var(--mute)}
@@ -63,8 +63,15 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 #left{flex:none;width:64%;min-width:320px;max-width:85%;overflow-x:auto;resize:horizontal;border-right:3px solid #d3d8df}
 #right{flex:1;min-width:0;overflow-x:auto}
 /* le choix de position est un onglet accroché au-dessus du Gantt */
-.gantt-head{position:relative;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;min-height:32px}
-.gantt-head h2{align-self:center;margin:0}
+.gantt-head{position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 10px;min-height:32px}
+.gantt-head h2{align-self:center;margin:0 8px 0 0}
+#work{display:flex;align-items:flex-start;gap:0}#work>#split{flex:1;min-width:0}
+#rcsPane{flex:none;width:40%;max-height:68vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-left:6px}
+#work[data-rcs=off] #rcsPane{display:none}
+#work[data-rcs=top]{flex-direction:column;align-items:stretch}
+#work[data-rcs=top] #rcsPane{order:-1;width:auto;max-height:34vh;margin:0 0 6px}
+.rcs-bar{position:sticky;left:0;padding:4px 8px;font-size:12px}
+#sgrid th{position:static}#sgrid td,#sgrid th{min-width:22px;padding:3px 2px;font-size:11px}#sgrid .res{min-width:96px;padding-left:8px}
 .gantt-head .seg{border-radius:9px 9px 0 0;padding-bottom:2px;white-space:nowrap}
 .seg{display:inline-flex;gap:2px;padding:2px;background:#e8ebef;border-radius:9px}
 .seg-label{align-self:center;padding:0 6px;color:var(--mute);font-size:11px;font-weight:700}
@@ -141,7 +148,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .g-axis{position:relative;z-index:4;background:#111827;color:#fff;border:0;transform:translateY(var(--sy))}
 .g-month{position:absolute;top:3px;padding-left:4px;border-left:1px solid #4b5563;font-weight:700;white-space:nowrap}
 .g-week{position:absolute;top:19px;font-size:9.5px;color:#9ca3af;white-space:nowrap;padding-left:2px}
-@media (max-width:900px){#split{display:block}#left{width:100%!important;max-width:100%;resize:none;border-right:0}}
+@media (max-width:900px){#work{display:block}#rcsPane{width:auto!important;margin:6px 0}#split{display:block}#left{width:100%!important;max-width:100%;resize:none;border-right:0}}
 </style>
 </head>
 <body>
@@ -158,21 +165,30 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.28 · test</span>
+  <span class="brand-ver">v0.0.29 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
 
 <section class="view" id="v-table">
   <div class="gantt-head"><h2>Tâches et affectations</h2>
-  <span class="seg" id="ganttSeg" role="group" aria-label="Position de l'aperçu Gantt"><span class="seg-label">Gantt</span>
+  <span class="seg" id="ganttSeg" role="group" aria-label="Position de l'aperçu Gantt"><span class="seg-label">Visualisation Gantt</span>
     <button data-gantt="top">Dessus</button><button data-gantt="right">À droite</button><button data-gantt="off">Masqué</button>
   </span>
+  <span class="seg" id="rcsSeg" role="group" aria-label="Position de l'aperçu RCS"><span class="seg-label">Visualisation RCS</span>
+    <button data-rcs="top">Dessus</button><button data-rcs="right">À droite</button><button data-rcs="off">Masqué</button>
+  </span>
   </div>
+  <div id="work" data-rcs="off">
   <div id="split">
     <div id="left"><table id="tasks"></table>
       <button id="bAddEnd" class="add-end">＋ Ajouter une ligne</button></div>
     <div id="right"><div id="gantt"></div></div>
+  </div>
+  <div id="rcsPane">
+    <div class="rcs-bar"><label>Mois <select id="smonth" aria-label="Mois affiché"></select></label></div>
+    <table id="sgrid"></table>
+  </div>
   </div>
   <div class="lk-legend" aria-label="Couleurs des liaisons"><span class="lk-FD">FD : fin → début</span><span class="lk-DD">DD : début → début</span><span class="lk-FF">FF : fin → fin</span></div>
   <p class="mute">Une tâche de 0 j est un jalon. Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond du début ou de la fin d'une barre vers le début ou la fin d'une autre. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Clic sur une ligne pour la sélectionner (Cmd/Ctrl+clic pour en ajouter, Maj+clic pour une plage), Cmd/Ctrl+Suppr la retire. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée et les flèches passent d'une case à l'autre, comme dans Excel. La charge est un total en jours, réparti sur la durée sans pouvoir la dépasser. Maj+Entrée dans le nom d'une tâche ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
@@ -486,12 +502,13 @@ function renderGrid() {
   if (!months.some(d => iso(d).startsWith(month))) month = iso(months[0]).slice(0, 7);
   $('#month').innerHTML = months.map(d => `<option value="${iso(d).slice(0, 7)}">${d.toLocaleDateString('fr-FR', {month:'long', year:'numeric', timeZone:'UTC'})}</option>`).join('');
   $('#month').value = month;
+  $('#smonth').innerHTML = $('#month').innerHTML; $('#smonth').value = month;
   const days = [];
   for (let d = parse(month + '-01'); iso(d).startsWith(month); d = addDays(d, 1)) days.push(d);
   let changes = 0;
   if (old) for (const k of new Set([...now.keys(), ...old.keys()])) if (kind(old.get(k), now.get(k))) changes++;
   $('#summary').textContent = old ? `${changes} case(s) modifiée(s) sur l'ensemble du planning` : '';
-  $('#grid').innerHTML = '<tr><th class="res">Ressource</th>' + days.map(d => `<th class="${isOff(d) ? 'off' : ''}">${d.getUTCDate()}</th>`).join('') + '</tr>' +
+  $('#grid').innerHTML = $('#sgrid').innerHTML = '<tr><th class="res">Ressource</th>' + days.map(d => `<th class="${isOff(d) ? 'off' : ''}">${d.getUTCDate()}</th>`).join('') + '</tr>' +
     names.map(r => `<tr><td class="res">${esc(r)}</td>` + days.map(d => {
       const k = r + '|' + iso(d), c = now.get(k), o = old && old.get(k);
       let cls = isOff(d) ? 'off' : '', diff = old ? kind(o, c) : '';
@@ -813,12 +830,12 @@ $('#bSnap').onclick = () => {
 };
 $('#bValid').onclick = () => { const v = reference(); if (v) { v.validated = !v.validated; commit(); } };
 $('#ref').onchange = () => { state.returns = []; save(); render(); };
-$('#grid').addEventListener('click', e => {
+for (const el of [$('#grid'), $('#sgrid')]) el.addEventListener('click', e => {
   const k = e.target.dataset.k; if (!k) return;
   const i = state.returns.indexOf(k); i < 0 ? state.returns.push(k) : state.returns.splice(i, 1);
   save(); renderGrid();
 });
-$('#month').onchange = e => { month = e.target.value; renderGrid(); };
+$('#month').onchange = $('#smonth').onchange = e => { month = e.target.value; renderGrid(); };
 // années couvertes par les tâches (et la version comparée), au minimum l'année en cours
 function years(...lists) {
   const y = lists.flatMap(leaves).flatMap(t => { const d = workDays(t); return [+d[0].slice(0, 4), +d.at(-1).slice(0, 4)]; });
@@ -1058,22 +1075,38 @@ $('#gantt').addEventListener('click', e => {
 $('#split').addEventListener('scroll', e => e.target.style.setProperty('--sy', e.target.scrollTop + 'px'), true);
 new ResizeObserver(align).observe($('#tasks'));
 const GANTT_KEY = 'ppr.gantt';
-// à droite, l'onglet commence au bord gauche du Gantt ; sinon il reste à droite, au-dessus
-function placeGanttTab() {
-  const seg = $('#ganttSeg'), head = seg.parentElement;
-  seg.style.position = seg.style.left = '';
-  if ($('#split').dataset.pos !== 'right' || !head.offsetWidth || matchMedia('(max-width:900px)').matches) return;
-  const left = $('#right').getBoundingClientRect().left - head.getBoundingClientRect().left;
+// l'onglet de l'aperçu placé à droite commence à son bord gauche ; sinon les onglets restent à droite
+const RCS_KEY = 'ppr.rcs';
+function placeTabs() {
+  const g = $('#ganttSeg'), r = $('#rcsSeg'), head = g.parentElement;
+  for (const seg of [g, r]) seg.style.position = seg.style.left = seg.style.marginLeft = '';
+  if (!head.offsetWidth) return;
+  const wide = !matchMedia('(max-width:900px)').matches;
+  const side = !wide ? null : $('#split').dataset.pos === 'right' ? [g, $('#right')] : $('#work').dataset.rcs === 'right' ? [r, $('#rcsPane')] : null;
+  if (!side) { g.style.marginLeft = 'auto'; return; }
+  const [seg, pane] = side, left = pane.getBoundingClientRect().left - head.getBoundingClientRect().left;
   seg.style.position = 'absolute';
   seg.style.left = Math.max(0, Math.min(left, head.offsetWidth - seg.offsetWidth)) + 'px';
 }
-for (const el of [$('#left'), $('#right')]) new ResizeObserver(placeGanttTab).observe(el);
+for (const el of [$('#left'), $('#right'), $('#work'), $('#rcsPane')]) new ResizeObserver(placeTabs).observe(el);
+// Gantt et RCS ne tiennent pas tous deux à droite : celui qui y était passe au-dessus
+function setRcs(pos) {
+  if (!['top', 'right', 'off'].includes(pos)) pos = 'off';
+  if (pos === 'right' && $('#split').dataset.pos === 'right') setGantt('top');
+  $('#work').dataset.rcs = pos;
+  document.querySelectorAll('button[data-rcs]').forEach(b => b.setAttribute('aria-pressed', b.dataset.rcs === pos));
+  placeTabs();
+  try { localStorage.setItem(RCS_KEY, pos); } catch (e) {}
+  align();
+}
+document.querySelectorAll('button[data-rcs]').forEach(b => b.onclick = () => setRcs(b.dataset.rcs));
 function setGantt(pos) {
   if (!['top', 'right', 'off'].includes(pos)) pos = 'right';
+  if (pos === 'right' && $('#work').dataset.rcs === 'right') setRcs('top');
   $('#split').dataset.pos = pos;
   for (const el of [$('#split'), $('#left'), $('#right')]) { el.scrollTop = 0; el.style.removeProperty('--sy'); }
   document.querySelectorAll('[data-gantt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.gantt === pos));
-  placeGanttTab();
+  placeTabs();
   try { localStorage.setItem(GANTT_KEY, pos); } catch (e) {}
   align();
 }
@@ -1210,6 +1243,8 @@ $('#doImp').onclick = () => {
 };
 let ganttPos; try { ganttPos = localStorage.getItem(GANTT_KEY); } catch (e) {}
 setGantt(ganttPos);
+let rcsPos; try { rcsPos = localStorage.getItem(RCS_KEY); } catch (e) {}
+setRcs(rcsPos);
 schedule(state.tasks);
 last = snapshot();
 render();
