@@ -72,7 +72,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .g-links{position:absolute;left:0;top:0;z-index:2;pointer-events:none;overflow:visible}
 .g-links path{fill:none;stroke:var(--lk,#4b5563);stroke-width:1.5}
 /* une couleur par type de liaison, reprise dans la légende */
-.lk-FD{--lk:#374151}.lk-DD{--lk:#7c3aed}.lk-FF{--lk:#d97706}.lk-DF{--lk:#db2777}
+.lk-FD{--lk:#374151}.lk-DD{--lk:#7c3aed}.lk-FF{--lk:#d97706}
 .lk-legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 0;font-size:11.5px;color:#4b5563}
 .lk-legend span::before{content:"";display:inline-block;width:18px;height:3px;margin-right:6px;vertical-align:middle;background:var(--lk)}
 #split[data-pos=off]~.lk-legend{display:none}
@@ -128,7 +128,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.17 · test</span>
+  <span class="brand-ver">v0.0.18 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -160,7 +160,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
       <button id="bAddEnd" class="add-end">＋ Ajouter une ligne</button></div>
     <div id="right"><div id="gantt"></div></div>
   </div>
-  <div class="lk-legend" aria-label="Couleurs des liaisons"><span class="lk-FD">FD : fin → début</span><span class="lk-DD">DD : début → début</span><span class="lk-FF">FF : fin → fin</span><span class="lk-DF">DF : début → fin</span></div>
+  <div class="lk-legend" aria-label="Couleurs des liaisons"><span class="lk-FD">FD : fin → début</span><span class="lk-DD">DD : début → début</span><span class="lk-FF">FF : fin → fin</span></div>
   <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond au bout d'une barre vers une autre tâche. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
 </section>
 
@@ -204,7 +204,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 <script>
 'use strict';
 const KEY = 'ppr.v1';
-const TYPES = ['FD', 'DD', 'FF', 'DF']; // types de liens, utilisés dès le chargement
+const TYPES = ['FD', 'DD', 'FF']; // types de liens, utilisés dès le chargement
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const iso = d => d.toISOString().slice(0, 10);
@@ -265,6 +265,10 @@ function migrate(s) {
   s.project ??= 'Nom du projet';
   for (const o of [s, ...s.versions])
     if (o && Array.isArray(o.tasks) && o.tasks.some(t => t && t.level === undefined)) o.tasks = nest(o.tasks, () => s.next++);
+  // le type DF n'existe plus : ses liens sont retirés des données déjà enregistrées
+  for (const o of [s, ...s.versions])
+    for (const t of Array.isArray(o?.tasks) ? o.tasks : [])
+      if (Array.isArray(t?.preds)) t.preds = t.preds.filter(l => l?.type !== 'DF');
   return s;
 }
 const isSum = (list, i) => list[i + 1]?.level > list[i].level;
@@ -310,7 +314,7 @@ const sig = c => c ? c.v + '/' + [...c.a].sort().join(',') : '';
 const kind = (o, n) => sig(o) === sig(n) ? '' : !o ? 'add' : !n ? 'del' : 'mod';
 
 const selected = new Set();
-// --- liens : FD (fin→début), DD, FF, DF, avec décalage en jours ouvrés ---
+// --- liens : FD (fin→début), DD, FF, avec décalage en jours ouvrés ---
 const earliest = new Map(); // date au plus tôt des tâches liées
 function workDiff(a, b) {
   let d = nextWork(parse(a)), n = 0; const end = iso(nextWork(parse(b)));
@@ -349,7 +353,7 @@ function schedule(list) {
       const days = from.map(k => workDays(list[k]));
       const ps = days.map(d => d[0]).sort()[0], pe = days.map(d => d.at(-1)).sort().at(-1);
       let c = l.type === 'DD' ? shiftWork(ps, l.lag) : l.type === 'FD' ? shiftWork(pe, 1 + l.lag)
-        : shiftWork(shiftWork(l.type === 'FF' ? pe : ps, l.type === 'FF' ? l.lag : l.lag - 1), 1 - t.days);
+        : shiftWork(shiftWork(pe, l.lag), 1 - t.days);
       if (!min || c > min) min = c;
     }
     if (min) { earliest.set(t.id, min); t.start = shiftWork(min, t.delay || 0); }
@@ -369,7 +373,7 @@ const linkText = (code, l) => code + (l.type !== 'FD' || l.lag ? l.type : '') + 
 function parseLinks(text, wbs) {
   const out = [];
   for (const part of text.split(/[;,]/).map(x => x.trim()).filter(Boolean)) {
-    const m = part.match(/^(\d+(?:\.\d+)*)\s*(FD|DD|FF|DF)?\s*(?:([+-])\s*(\d{1,3})\s*j?)?$/i);
+    const m = part.match(/^(\d+(?:\.\d+)*)\s*(FD|DD|FF)?\s*(?:([+-])\s*(\d{1,3})\s*j?)?$/i);
     const i = m ? wbs.indexOf(m[1]) : -1;
     if (i < 0) return null;
     out.push({id: state.tasks[i].id, type: (m[2] || 'FD').toUpperCase(), lag: m[3] ? (m[3] === '-' ? -1 : 1) * +m[4] : 0});
@@ -521,7 +525,7 @@ function applyField(el) {
   else if (f === 'start') { if (el.value) setStart(t, el.value); }
   else if (f === 'preds' || f === 'succs') {
     const wbs = numbering(state.tasks), links = parseLinks(el.value, wbs);
-    if (!links) return alert('Lien non reconnu. Exemples : 1.2  ou  1.2, 2.1DD+3j (types FD, DD, FF, DF).');
+    if (!links) return alert('Lien non reconnu. Exemples : 1.2  ou  1.2, 2.1DD+3j (types FD, DD, FF).');
     if (f === 'preds') {
       const keep = (t.preds || []).filter(l => links.some(n => n.id === l.id));
       t.preds = keep;
