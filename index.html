@@ -62,6 +62,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 #split{display:flex;align-items:flex-start;max-height:68vh;overflow-y:auto;border:1px solid var(--line);border-radius:8px;--sy:0px}
 #left{flex:none;width:64%;min-width:320px;max-width:85%;overflow-x:auto;resize:horizontal;border-right:3px solid #d3d8df}
 #right{flex:1;min-width:0;overflow-x:auto}
+.seg[hidden]{display:none}
 .seg{display:inline-flex;gap:2px;padding:2px;background:#e8ebef;border-radius:9px}
 .seg-label{align-self:center;padding:0 6px;color:var(--mute);font-size:11px;font-weight:700}
 .seg button{border:0;background:transparent;border-radius:7px;padding:4px 10px}
@@ -88,6 +89,19 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .g-row:not(.g-phase):not(.ms) .g-bar{top:calc(50% - 7px);height:14px}
 .g-n{position:absolute;inset:0;overflow:hidden;text-align:center;line-height:14px;font-size:9px;font-weight:700;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.5);white-space:nowrap;pointer-events:none}
 #tasks tr.sel td{background:#fbdcd8!important}
+/* présentation façon Excel : quadrillage, lignes serrées, cellule active encadrée */
+#tasks th,#tasks td{border:1px solid #d4d4d4;padding:0 6px}
+#tasks th{height:30px;background:#f2f2f2;color:#333;font-size:11px;text-transform:none;letter-spacing:0;text-align:center}
+#tasks tr{height:26px}#tasks td{font-size:12px;font-variant-numeric:tabular-nums}
+#tasks td:first-child,#tasks td:nth-child(2){background:#f2f2f2;text-align:center}
+#tasks td:has(>input:not([type=checkbox])),#tasks td:has(>.act){padding:0}
+#tasks td input:not([type=checkbox]){height:25px;border:0;border-radius:0;padding:0 6px}
+#tasks td input.ld{width:70px;text-align:right}#tasks td input[type=number]{text-align:right}
+#tasks .act{padding-right:0}
+#tasks td:focus-within{outline:2px solid #217346;outline-offset:-2px;background:#fff}
+#tasks input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;width:13px;height:13px;border-radius:0;accent-color:#217346}
+#tasks input[type=checkbox]::before{content:none}
+#tasks .proj td{height:28px}
 .g-grip{position:absolute;top:0;bottom:0;width:30%;max-width:7px;cursor:ew-resize}
 .g-grip.l{left:0}.g-grip.r{right:0}
 .g-handle{position:absolute;z-index:3;top:calc(50% - 5px);width:10px;height:10px;box-sizing:border-box;border-radius:50%;border:2px solid var(--accent);background:#fff;opacity:0;cursor:crosshair;touch-action:none}
@@ -135,40 +149,23 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.24 · test</span>
+  <span class="seg" id="ganttSeg" role="group" aria-label="Position de l'aperçu Gantt"><span class="seg-label">Gantt</span>
+    <button data-gantt="top">Dessus</button><button data-gantt="right">À droite</button><button data-gantt="off">Masqué</button>
+  </span>
+  <span class="brand-ver">v0.0.25 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
 
 <section class="view" id="v-table">
   <h2>Tâches et affectations</h2>
-  <div class="bar">
-    <button class="pri" id="bAdd">+ Ligne</button>
-    <span>Sur la sélection :</span>
-    <input type="number" id="n" value="1" min="1" style="width:70px">
-    <button data-act="back">◀ Décaler</button>
-    <button data-act="fwd">Décaler ▶</button>
-    <button data-act="shorter">Durée −</button>
-    <button data-act="longer">Durée +</button>
-    <button class="danger" data-act="remove">Supprimer</button>
-    <span class="sep"></span>
-    <button data-act="outdent" title="Maj+Tab dans le nom de la tâche">⇤ Désindenter</button>
-    <button data-act="indent" title="Tab dans le nom de la tâche">Indenter ⇥</button>
-    <span class="sep"></span>
-    <button id="bFold">Tout réduire</button>
-    <button id="bUnfold">Tout développer</button>
-    <span class="sep"></span>
-    <span class="seg" role="group" aria-label="Position de l'aperçu Gantt"><span class="seg-label">Gantt</span>
-      <button data-gantt="top">Dessus</button><button data-gantt="right">À droite</button><button data-gantt="off">Masqué</button>
-    </span>
-  </div>
   <div id="split">
     <div id="left"><table id="tasks"></table>
       <button id="bAddEnd" class="add-end">＋ Ajouter une ligne</button></div>
     <div id="right"><div id="gantt"></div></div>
   </div>
   <div class="lk-legend" aria-label="Couleurs des liaisons"><span class="lk-FD">FD : fin → début</span><span class="lk-DD">DD : début → début</span><span class="lk-FF">FF : fin → fin</span></div>
-  <p class="mute">Une tâche de 0 j est un jalon. Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond du début ou de la fin d'une barre vers le début ou la fin d'une autre. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Clic sur une ligne pour la sélectionner (Cmd/Ctrl+clic pour en ajouter, Maj+clic pour une plage), Cmd/Ctrl+Suppr la retire. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Maj+Entrée dans le nom d'une tâche ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
+  <p class="mute">Une tâche de 0 j est un jalon. Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond du début ou de la fin d'une barre vers le début ou la fin d'une autre. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Clic sur une ligne pour la sélectionner (Cmd/Ctrl+clic pour en ajouter, Maj+clic pour une plage), Cmd/Ctrl+Suppr la retire. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée et les flèches passent d'une case à l'autre, comme dans Excel. La charge est un total en jours, réparti sur la durée. Maj+Entrée dans le nom d'une tâche ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
 </section>
 
 <section class="view" id="v-macro" hidden>
@@ -287,7 +284,7 @@ function valid(s) {
   return s && typeof s.project === 'string' && Array.isArray(s.tasks) && Array.isArray(s.versions) && Array.isArray(s.returns) && Number.isInteger(s.next)
     && [s.tasks, ...s.versions.map(v => v && v.tasks)].every(list => Array.isArray(list) && list.every(t =>
       t && Number.isInteger(t.id) && Number.isInteger(t.level) && t.level >= 1 && /^\d{4}-\d{2}-\d{2}$/.test(t.start) && !isNaN(parse(t.start))
-      && Number.isInteger(t.days) && t.days >= 1 && t.days <= 366 && (t.load === 0.5 || t.load === 1) && (t.ms === undefined || (t.ms === true && t.days === 1))
+      && Number.isInteger(t.days) && t.days >= 1 && t.days <= 366 && Number.isFinite(t.load) && t.load >= 0 && t.load <= 10000 && (t.ms === undefined || (t.ms === true && t.days === 1))
       && (t.delay === undefined || (Number.isInteger(t.delay) && t.delay >= 0 && t.delay <= 2000))
       && (t.preds === undefined || (Array.isArray(t.preds) && t.preds.every(l => l && Number.isInteger(l.id) && TYPES.includes(l.type) && Number.isInteger(l.lag) && Math.abs(l.lag) <= 999)))));
 }
@@ -309,10 +306,10 @@ function save() {
 function cells(tasks) {
   const m = new Map();
   for (const t of leaves(tasks)) {
-    if (t.ms || !String(t.resource).trim()) continue; // un jalon ne charge personne
+    if (t.ms || !t.load || !String(t.resource).trim()) continue; // un jalon ne charge personne
     for (const d of workDays(t)) {
       const k = t.resource + '|' + d, c = m.get(k) || {v:0, a:[]};
-      c.v += t.load; c.a.push(t.activity); m.set(k, c);
+      c.v = Math.round((c.v + t.load) * 1e6) / 1e6; c.a.push(t.activity); m.set(k, c);
     }
   }
   return m;
@@ -418,7 +415,8 @@ function visible() {
   }
   return out;
 }
-const num = n => String(n).replace('.', ',');
+const r2 = n => Math.round(n * 100) / 100;
+const num = n => String(r2(n)).replace('.', ',');
 const COLORS = ['#2980b9', '#27ae60', '#e67e22', '#d4a80a', '#c0392b', '#9b59b6'];
 const phaseColors = list => { let k = -1; return list.map(t => { if (t.level === 1) k++; return COLORS[Math.max(0, k) % COLORS.length]; }); };
 // numérotation hiérarchique : 1, 1.1, 1.1.1…
@@ -435,7 +433,7 @@ function renderTasks() {
   const field = (t, f, type, extra = '') => `<input data-id="${t.id}" data-f="${f}" type="${type}" value="${esc(t[f])}" ${extra}>`;
   rendering = true;
   const wbs = numbering(state.tasks), color = phaseColors(state.tasks);
-  $('#tasks').innerHTML = '<tr><th></th><th>N°</th><th>Nom de la tâche</th><th>Ressource</th><th>Début</th><th>Durée (j)</th><th>Fin</th><th>Prédécesseurs</th><th>Successeurs</th><th>Charge</th><th>Suivi %</th></tr>' +
+  $('#tasks').innerHTML = '<tr><th></th><th>N°</th><th>Nom de la tâche</th><th>Ressource</th><th>Début</th><th>Durée (j)</th><th>Fin</th><th>Prédécesseurs</th><th>Successeurs</th><th>Charge (j)</th><th>Suivi %</th></tr>' +
     `<tr class="proj"><td></td><td>0</td><td colspan="9"><input id="project" value="${esc(state.project)}" aria-label="Nom du projet"></td></tr>` +
     visible().map(({t, i, sum}) => {
       const name = `<div class="act" style="padding-left:${t.level * 16}px">${sum
@@ -448,12 +446,12 @@ function renderTasks() {
       const links = lk('preds', preds, 'Prédécesseurs') + lk('succs', succs, 'Successeurs');
       if (sum) {
         const x = summary(state.tasks, i);
-        return `<tr class="sum${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td></td><td>${x.start}</td><td>${x.days}</td><td>${x.end}</td>${links}<td>${num(x.load)} j</td><td>${x.progress}</td></tr>`;
+        return `<tr class="sum${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td></td><td>${x.start}</td><td>${x.days}</td><td>${x.end}</td>${links}<td>${num(x.load)}</td><td>${x.progress}</td></tr>`;
       }
       return `<tr class="${t.ms ? 'ms' : ''}${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td>${field(t,'resource','text')}</td>
       <td>${field(t,'start','date')}</td><td>${field(t.ms ? {...t, days: 0} : t,'days','number','min="0" max="366" title="0 = jalon"')}</td>
       <td>${workDays(t).at(-1)}</td>${links}
-      <td>${t.ms ? '—' : `<select data-id="${t.id}" data-f="load"><option value="1" ${t.load === 1 ? 'selected' : ''}>1</option><option value="0.5" ${t.load === 0.5 ? 'selected' : ''}>0,5</option></select>`}</td>
+      <td>${t.ms ? '—' : `<input class="ld" data-id="${t.id}" data-f="load" inputmode="decimal" value="${num(t.days * t.load)}" aria-label="Charge en jours">`}</td>
       <td>${field(t,'progress','number','min="0" max="100"')}</td></tr>`;
     }).join('');
   rendering = false;
@@ -485,10 +483,10 @@ function renderGrid() {
       const k = r + '|' + iso(d), c = now.get(k), o = old && old.get(k);
       let cls = isOff(d) ? 'off' : '', diff = old ? kind(o, c) : '';
       if (diff) cls += ' ' + (state.returns.includes(k) ? 'ret' : diff);
-      if (c && c.v > 1) cls += ' over';
-      const txt = c => c ? `${c.v} j : ${c.a.join(', ')}` : 'vide';
+      if (c && c.v > 1.001) cls += ' over';
+      const txt = c => c ? `${num(c.v)} j : ${c.a.join(', ')}` : 'vide';
       const tip = diff ? `Avant : ${txt(o)}\nAprès : ${txt(c)}` : c ? txt(c) : '';
-      return `<td class="${cls}" title="${esc(tip)}" ${diff ? `data-k="${esc(k)}"` : ''}>${c ? String(c.v).replace('.', ',') : ''}</td>`;
+      return `<td class="${cls}" title="${esc(tip)}" ${diff ? `data-k="${esc(k)}"` : ''}>${c ? num(c.v) : ''}</td>`;
     }).join('') + '</tr>').join('');
 }
 function render(keep) { renderTasks(); renderVersions(keep); renderGrid(); renderGantt(); }
@@ -535,7 +533,10 @@ function applyField(el) {
     t.days = Math.min(366, Math.max(1, n));
   }
   else if (f === 'progress') t.progress = Math.min(100, Math.max(0, +el.value || 0));
-  else if (f === 'load') t.load = +el.value;
+  else if (f === 'load') {
+    const v = number(el.value.replace(/j\s*$/i, ''));
+    if (v >= 0 && v <= 10000) t.load = v / t.days; // réparti également sur les jours de la tâche
+  }
   else if (f === 'start') { if (el.value) setStart(t, el.value); }
   else if (f === 'preds' || f === 'succs') {
     const wbs = numbering(state.tasks), links = parseLinks(el.value, wbs);
@@ -605,8 +606,6 @@ $('#tasks').addEventListener('click', e => {
   const i = state.tasks.findIndex(t => t.id === id);
   fold(i, !state.tasks[i].collapsed); commit();
 });
-$('#bFold').onclick = () => { state.tasks.forEach((t, i) => { if (isSum(state.tasks, i)) fold(i, true); }); commit(); };
-$('#bUnfold').onclick = () => { state.tasks.forEach(t => t.collapsed = false); commit(); };
 
 // ligne tout juste ajoutée : Échap la retire tant qu'on n'est pas passé à une autre
 let fresh = null;
@@ -628,18 +627,6 @@ $('#tasks').addEventListener('keydown', e => {
 });
 
 // la nouvelle ligne se place après la dernière ligne cochée (et sa branche), sinon à la fin
-$('#bAdd').onclick = () => {
-  const list = state.tasks;
-  let i = list.length - 1;
-  while (i >= 0 && !selected.has(list[i].id)) i--;
-  const level = i >= 0 ? list[i].level : 1;
-  const id = state.next++;
-  list.splice(i >= 0 ? branchEnd(list, i) : list.length, 0,
-    {id, level, activity:'Nouvelle tâche', resource:'', start: iso(nextWork(parse(iso(new Date())))), days:1, load:1, progress:0});
-  commit();
-  focusNew(id);
-};
-
 // bouton en bas du tableau : ligne en fin de projet, au niveau de la dernière
 $('#bAddEnd').onclick = () => {
   const last = state.tasks.at(-1), id = state.next++;
@@ -680,6 +667,44 @@ $('#tasks').addEventListener('keydown', e => {
   list.splice(at, 0, {id, level, activity:'Nouvelle tâche', resource:'', start, days:1, load:1, progress:0});
   commit();
   focusNew(id);
+});
+
+// clavier façon Excel : Entrée et flèches passent d'une cellule à l'autre
+const COLS = ['activity', 'resource', 'start', 'days', 'preds', 'succs', 'load', 'progress'];
+function goCell(el, dRow, dCol) {
+  const rows = [...$('#tasks').querySelectorAll('tr[data-row]')];
+  let r = rows.indexOf(el.closest('tr')), c = COLS.indexOf(el.dataset.f), next = null;
+  while (!next) { // les lignes mères n'ont pas toutes les colonnes : on saute les cases absentes
+    r += dRow; c += dCol;
+    if (!rows[r] || !COLS[c]) return;
+    next = rows[r].querySelector(`input[data-f="${COLS[c]}"]`);
+  }
+  const id = +next.dataset.id, f = next.dataset.f;
+  el.blur(); // valide la saisie en cours, ce qui peut redessiner le tableau
+  const input = $(`#tasks input[data-id="${id}"][data-f="${f}"]`);
+  if (!input) return;
+  input.focus();
+  try { input.select(); } catch { /* les dates ne se sélectionnent pas */ }
+  selected.clear(); selected.add(id); anchor = id; paintSelection(); // la ligne active est la ligne sélectionnée
+}
+$('#tasks').addEventListener('keydown', e => {
+  const el = e.target;
+  if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || !COLS.includes(el.dataset.f)) return;
+  const date = el.type === 'date';
+  let step = null;
+  if (e.key === 'Enter') step = e.shiftKey ? (el.dataset.f === 'activity' ? null : [-1, 0]) : [1, 0];
+  else if (!e.shiftKey && !date) {
+    if (e.key === 'ArrowUp') step = [-1, 0];
+    else if (e.key === 'ArrowDown') step = [1, 0];
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const left = e.key === 'ArrowLeft', a = el.selectionStart, b = el.selectionEnd, all = a === 0 && b === el.value.length;
+      // dans un texte, la flèche ne change de case qu'au bord (ou quand tout est sélectionné)
+      if (el.type === 'number' || all || (a === b && a === (left ? 0 : el.value.length))) step = [0, left ? -1 : 1];
+    }
+  }
+  if (!step) return;
+  e.preventDefault();
+  goCell(el, ...step);
 });
 
 // Tab / Maj+Tab dans le nom d'une tâche : indente ou désindente ; Échap quitte le champ
@@ -733,27 +758,11 @@ document.addEventListener('keydown', e => {
   fresh = null; removeTasks(ids); commit();
 });
 
-document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
-  if (!selected.size) return alert('Coche au moins une ligne.');
-  const act = b.dataset.act, n = Math.max(1, Math.round(+$('#n').value) || 1), list = state.tasks;
-  if (act === 'indent' || act === 'outdent') indent(selected, act === 'indent' ? 1 : -1);
-  else {
-    // cocher une tâche mère vise aussi toutes ses tâches filles
-    const ids = new Set();
-    list.forEach((t, i) => { if (selected.has(t.id)) list.slice(i, branchEnd(list, i)).forEach(x => ids.add(x.id)); });
-    if (act === 'remove') {
-      if (!confirm(`Supprimer ${ids.size} ligne(s) ?`)) return;
-      removeTasks(ids);
-    } else {
-      if (act === 'back' || act === 'fwd') shiftTasks(ids, act === 'back' ? -n : n);
-      for (const t of leaves(list).filter(t => ids.has(t.id))) {
-        if (t.ms) continue;
-        if (act === 'shorter') t.days = Math.max(1, t.days - n);
-        if (act === 'longer') t.days = Math.min(366, t.days + n);
-      }
-    }
-  }
-  commit();
+// plusieurs lignes sélectionnées (hors saisie) : Tab les indente, Maj+Tab les désindente
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey || selected.size < 2 || e.target !== document.body || $('#imp').open || !$('#tasks').offsetParent) return;
+  e.preventDefault();
+  indent(selected, e.shiftKey ? -1 : 1); commit();
 });
 $('#bSnap').onclick = () => {
   const name = $('#vname').value.trim() || 'v' + (state.versions.length + 1);
@@ -786,7 +795,7 @@ $('#bCsv').onclick = () => {
   const q = s => { s = String(s); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
   const names = [...new Set(state.tasks.filter(t => !t.ms).map(t => t.resource).filter(r => String(r).trim()))].sort();
   const rows = [['Ressource', ...days.map(d => d.split('-').reverse().join('/'))].join(';'),
-    ...names.map(r => [q(r), ...days.map(d => { const c = now.get(r + '|' + d); return c ? String(c.v).replace('.', ',') : ''; })].join(';'))];
+    ...names.map(r => [q(r), ...days.map(d => { const c = now.get(r + '|' + d); return c ? num(c.v) : ''; })].join(';'))];
   download(`RCS_${iso(new Date())}.csv`, '﻿' + rows.join('\r\n'), 'text/csv;charset=utf-8');
 };
 $('#bJson').onclick = () => download(`PPR_${iso(new Date())}.json`, JSON.stringify(state, null, 1), 'application/json');
@@ -799,6 +808,7 @@ $('#file').onchange = async e => {
   } catch (err) { alert('Fichier PPR invalide.'); }
 };
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
+  $('#ganttSeg').hidden = b.dataset.view !== 'table';
   document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-selected', x === b));
   document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + b.dataset.view);
 });
