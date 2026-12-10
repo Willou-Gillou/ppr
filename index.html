@@ -4,62 +4,93 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PPR — Project Planning &amp; Resource</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗓️</text></svg>">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Crect%20width%3D%2724%27%20height%3D%2724%27%20rx%3D%276%27%20fill%3D%27%23c0392b%27/%3E%3Cpath%20d%3D%27M5%207.5h8M9%2012h10M6.5%2016.5h7%27%20stroke%3D%27%23fff%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27round%27/%3E%3C/svg%3E">
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2430;--mute:#667085;--line:#d9dde4;--acc:#2457d6}
+/* Thème repris de Macro Planning */
+:root{--accent:#c0392b;--accent-d:#a93226;--ink:#111827;--text:#1f2937;--mute:#6b7280;--line:#e5e7eb;--fill:#f3f4f6}
 *{box-sizing:border-box}
-body{margin:0;font:14px system-ui,sans-serif;background:var(--bg);color:var(--ink)}
-header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line)}
-h1{font-size:18px;margin:0 auto 0 0}h1 small{color:var(--mute);font-weight:400;font-size:12px}
-h2{font-size:15px;margin:0 0 8px}
-section{margin:12px 16px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:8px}
-button,select,input{font:inherit;color:inherit;border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 9px}
-button{cursor:pointer}button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
-.scroll{overflow:auto;max-height:60vh}
-table{border-collapse:collapse}
-th,td{border:1px solid var(--line);padding:3px 6px;white-space:nowrap}
-th{background:#eef1f5;position:sticky;top:0;z-index:2;font-weight:600}
-td input{border:0;padding:3px;width:100%;background:transparent}
-#grid td,#grid th{min-width:34px;text-align:center}
-#grid .res{position:sticky;left:0;background:#fff;text-align:left;min-width:140px;z-index:1}
-#grid th.res{z-index:3;background:#eef1f5}
-.off{background:#eceef2}
-.add{background:#fff3a3!important}.mod{background:#ffbf80!important}.del{background:#ff9c9c!important}.ret{background:#9fc5ff!important}
-.over{font-weight:700;text-decoration:underline}
-.legend span{padding:2px 8px;border-radius:4px;border:1px solid var(--line)}
-.mute{color:var(--mute)}
-#mini{margin-bottom:12px}#mini summary{cursor:pointer;font-weight:600;margin-bottom:4px}#mini .scroll{max-height:30vh;border:1px solid var(--line);border-radius:6px}
-#mini .g-row{min-height:16px;font-size:12px}#mini .g-bar{top:4px;height:8px;border-radius:3px}
-#tasks .proj td{background:#e3e9f8;font-weight:700}#tasks .sum td{background:#f1f3f7;font-weight:600}
-.act{display:flex;align-items:center;gap:2px;min-width:300px}.tg{border:0;background:none;padding:0;width:20px;flex:none}
-.act input{font-weight:inherit}
-nav{display:flex;gap:4px;padding:10px 16px 0}nav button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+body{margin:0;font:13px Inter,'Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;background:#f4f5f7;color:var(--text);-webkit-font-smoothing:antialiased}
+header{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:48px;padding:6px 14px;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.brand{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;color:var(--ink);margin:0}
+.brand-ver{font-size:12px;font-weight:800;color:#fff;background:var(--accent);border-radius:999px;padding:2px 9px}
+.tools{display:flex;gap:2px;margin:0 auto;padding:2px;border:1px solid var(--line);border-radius:8px}
+button,select,input,dialog{font:inherit;color:inherit}
+button,select,input[type=number],input[type=date],input:not([type]){border:1px solid #d1d5db;background:#fff;border-radius:6px;padding:5px 12px;font-size:12px}
+button{cursor:pointer;color:#374151;transition:background .12s,border-color .12s}button:hover{background:var(--fill);border-color:#c4c9d1}
+button:disabled{opacity:.38;cursor:not-allowed}
+:focus-visible{outline:2px solid #c0392b55;outline-offset:1px}
+button.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;box-shadow:0 1px 2px rgba(192,57,43,.25)}button.pri:hover{background:var(--accent-d)}
+button.danger{background:transparent;border-color:transparent;color:var(--mute)}button.danger:hover{background:#fef2f2;color:#b91c1c}
+.tools button{display:flex;flex-direction:column;align-items:center;gap:1px;border-color:transparent;background:transparent;padding:2px 10px;color:#4b5563;font-size:9px;font-weight:700;letter-spacing:.06em}
+.tools button:hover{background:var(--fill);color:var(--ink)}
+.tools svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav{display:flex;padding:2px;background:var(--fill);border:1.5px solid var(--accent);border-radius:8px}
+nav button{border:0;background:transparent;color:#4b5563;font-weight:600;padding:5px 14px}
+nav button[aria-selected=true]{background:#fff;color:var(--accent);box-shadow:0 1px 2px rgba(16,24,40,.12)}
+section{margin:14px;padding:14px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.06)}
 .view[hidden]{display:none}
-dialog{border:1px solid var(--line);border-radius:8px;max-width:min(900px,95vw)}
+h2{font-size:14px;font-weight:700;color:var(--ink);margin:0 0 10px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.scroll{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:5px 9px;border-bottom:1px solid #f0f0f0;white-space:nowrap;text-align:left}
+th{position:sticky;top:0;z-index:2;background:#f8f8f8;border-bottom:2px solid #eee;color:#666;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+tr:hover td{background:#fafafa}
+td input:not([type=checkbox]),td select{border:1px solid transparent;border-radius:4px;background:transparent;padding:3px 5px;width:100%;font-size:12px}
+td input:focus,td select:focus{border-color:var(--accent);background:#fff;outline:none}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:26px;height:15px;margin:0;border-radius:999px;background:#c5c9cf;position:relative;cursor:pointer;vertical-align:middle;transition:background .15s}
+input[type=checkbox]::before{content:'';position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
+input[type=checkbox]:checked{background:var(--accent)}input[type=checkbox]:checked::before{transform:translateX(11px)}
+#tasks .proj td{background:#fdf0ee;border-bottom:2px solid var(--accent);font-weight:700}#tasks .proj input{font-size:14px;font-weight:700;color:#2c3e50}
+#tasks .sum td{background:#f7f8fa;font-weight:600}
+#tasks td:nth-child(2){border-left:4px solid var(--phase,transparent);color:var(--mute);font-variant-numeric:tabular-nums}
+.act{display:flex;align-items:center;gap:2px;min-width:300px}.act input{font-weight:inherit}
+.tg{border:0;background:none;padding:0;width:20px;flex:none;color:var(--accent)}
+#grid td,#grid th{min-width:34px;text-align:center;border-right:1px solid #f0f0f0;padding:5px 4px}
+#grid .res{position:sticky;left:0;background:#fff;text-align:left;min-width:140px;z-index:1}
+#grid th.res{z-index:3;background:#f8f8f8}
+#grid .off,#grid th.off{background:#eceef2}
+#grid .add,.legend .add{background:#fff3a3}#grid .mod,.legend .mod{background:#ffbf80}#grid .del,.legend .del{background:#ff9c9c}#grid .ret,.legend .ret{background:#9fc5ff}
+.over{font-weight:700;text-decoration:underline}
+.legend span{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600}
+.mute{color:var(--mute)}
+dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);box-shadow:0 8px 32px rgba(0,0,0,.2)}dialog::backdrop{background:rgba(0,0,0,.4)}
 .map{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:8px 0}.map label{display:flex;flex-direction:column;gap:2px}
-#gantt{min-width:760px}.g-row{display:flex;border-bottom:1px solid var(--line);min-height:26px;align-items:center}
-.g-name{width:220px;flex:none;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.g-phase{font-weight:600;background:#eef1f5}
-.g-track{flex:1;position:relative;align-self:stretch}.g-bar{position:absolute;top:6px;height:14px;border-radius:4px;background:#7c9be8}
-.g-phase .g-bar{background:var(--acc)}.g-month{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);padding-left:4px;font-size:12px;color:var(--mute);white-space:nowrap}
+/* aperçu Gantt */
+#mini{margin-bottom:14px}#mini summary{cursor:pointer;font-weight:700;color:var(--ink);margin-bottom:6px}#mini .scroll{max-height:34vh}
+#gantt{min-width:760px;font-size:11.5px}
+.g-title{text-align:center;font-size:15px;font-weight:700;color:#2c3e50;padding:6px}
+.g-row{display:flex;align-items:stretch;min-height:19px;border-bottom:1px solid #eee}
+.g-name{width:240px;flex:none;padding:2px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-left:6px solid var(--phase,transparent)}
+.g-track{flex:1;position:relative;overflow:hidden}
+.g-phase .g-name{background:var(--phase,#374151);color:#fff;font-weight:700}
+.g-lead{position:absolute;left:0;top:50%;border-top:1px dashed #cfd3d9}
+.g-bar{position:absolute;top:4px;height:11px;min-width:3px;border-radius:4px;background:linear-gradient(rgba(255,255,255,.35),rgba(0,0,0,.18)),var(--phase,#374151);box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.g-date{position:absolute;top:3px;padding-left:6px;font-size:10px;color:#9ca3af;white-space:nowrap}
+.g-axis{background:#111827;color:#fff;border:0;min-height:34px}.g-axis .g-name{border:0;align-self:center;font-weight:700}
+.g-month{position:absolute;top:2px;padding-left:4px;border-left:1px solid #4b5563;font-weight:700;white-space:nowrap}
+.g-week{position:absolute;top:19px;font-size:9.5px;color:#9ca3af;white-space:nowrap;padding-left:2px}
 </style>
 </head>
 <body>
 <header>
-  <h1>PPR — Project Planning &amp; Resource <small>v0.0.6 · test</small></h1>
-  <button class="pri" id="bImport">Importer un Cost Model</button>
-  <input type="file" id="cost" accept=".xlsx,.csv" hidden>
-  <button id="bJson">Sauvegarder (JSON)</button>
-  <button id="bLoad">Ouvrir (JSON)</button>
+  <h1 class="brand"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#c0392b"/><path d="M5 7.5h8M9 12h10M6.5 16.5h7" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>PPR</h1>
+  <div class="tools">
+    <button id="bImport" title="Importer un Cost Model"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 18v-6M9 15l3-3 3 3"/></svg>COST MODEL</button>
+    <button id="bLoad" title="Ouvrir un projet (JSON)"><svg viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></svg>OUVRIR</button>
+    <button id="bJson" title="Sauvegarder le projet (JSON)"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>LOCAL</button>
+    <button id="bCsv" title="Exporter le RCS (CSV)"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 10h18M9 5v14M15 5v14"/></svg>RCS CSV</button>
+  </div>
+  <nav>
+    <button data-view="table" aria-selected="true">Tableur</button>
+    <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
+    <button data-view="rcs" aria-selected="false">RCS</button>
+  </nav>
+  <span class="brand-ver">v0.0.7 · test</span>
   <input type="file" id="file" accept=".json" hidden>
-  <button id="bCsv">Exporter RCS (CSV)</button>
+  <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
-
-<nav>
-  <button data-view="table" aria-selected="true">Tableur</button>
-  <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
-  <button data-view="rcs" aria-selected="false">RCS</button>
-</nav>
 
 <section class="view" id="v-table">
   <details open id="mini"><summary>Aperçu Gantt</summary><div class="scroll"><div id="gantt"></div></div></details>
@@ -72,9 +103,11 @@ dialog{border:1px solid var(--line);border-radius:8px;max-width:min(900px,95vw)}
     <button data-act="fwd">Décaler ▶</button>
     <button data-act="shorter">Durée −</button>
     <button data-act="longer">Durée +</button>
-    <button data-act="remove">Supprimer</button>
+    <button class="danger" data-act="remove">Supprimer</button>
+    <span class="sep"></span>
     <button data-act="outdent" title="Maj+Tab dans le nom de la tâche">⇤ Désindenter</button>
     <button data-act="indent" title="Tab dans le nom de la tâche">Indenter ⇥</button>
+    <span class="sep"></span>
     <button id="bFold">Tout réduire</button>
     <button id="bUnfold">Tout développer</button>
   </div>
@@ -238,6 +271,8 @@ function visible() {
   return out;
 }
 const num = n => String(n).replace('.', ',');
+const COLORS = ['#2980b9', '#27ae60', '#e67e22', '#d4a80a', '#c0392b', '#9b59b6'];
+const phaseColors = list => { let k = -1; return list.map(t => { if (t.level === 1) k++; return COLORS[Math.max(0, k) % COLORS.length]; }); };
 // numérotation hiérarchique : 1, 1.1, 1.1.1…
 function numbering(list) {
   const count = [];
@@ -251,7 +286,7 @@ let rendering = false; // le remplacement du tableau fait émettre un « change 
 function renderTasks() {
   const field = (t, f, type, extra = '') => `<input data-id="${t.id}" data-f="${f}" type="${type}" value="${esc(t[f])}" ${extra}>`;
   rendering = true;
-  const wbs = numbering(state.tasks);
+  const wbs = numbering(state.tasks), color = phaseColors(state.tasks);
   $('#tasks').innerHTML = '<tr><th></th><th>N°</th><th>Nom de la tâche</th><th>Ressource</th><th>Début</th><th>Durée (j)</th><th>Fin</th><th>Charge</th><th>Suivi %</th></tr>' +
     `<tr class="proj"><td></td><td>0</td><td colspan="7"><input id="project" value="${esc(state.project)}" aria-label="Nom du projet"></td></tr>` +
     visible().map(({t, i, sum}) => {
@@ -261,9 +296,9 @@ function renderTasks() {
       const head = `<td><input type="checkbox" data-sel="${t.id}" ${selected.has(t.id) ? 'checked' : ''}></td><td>${wbs[i]}</td><td>${name}</td>`;
       if (sum) {
         const x = summary(state.tasks, i);
-        return `<tr class="sum" data-row="${t.id}">${head}<td></td><td>${x.start}</td><td>${x.days}</td><td>${x.end}</td><td>${num(x.load)} j</td><td>${x.progress}</td></tr>`;
+        return `<tr class="sum" data-row="${t.id}" style="--phase:${color[i]}">${head}<td></td><td>${x.start}</td><td>${x.days}</td><td>${x.end}</td><td>${num(x.load)} j</td><td>${x.progress}</td></tr>`;
       }
-      return `<tr data-row="${t.id}">${head}<td>${field(t,'resource','text')}</td>
+      return `<tr data-row="${t.id}" style="--phase:${color[i]}">${head}<td>${field(t,'resource','text')}</td>
       <td>${field(t,'start','date')}</td><td>${field(t,'days','number','min="1" max="366"')}</td>
       <td>${workDays(t).at(-1)}</td>
       <td><select data-id="${t.id}" data-f="load"><option value="1" ${t.load === 1 ? 'selected' : ''}>1</option><option value="0.5" ${t.load === 0.5 ? 'selected' : ''}>0,5</option></select></td>
@@ -448,17 +483,24 @@ function renderGantt() {
   const from = new Date(Date.UTC(min.getUTCFullYear(), min.getUTCMonth(), 1));
   const to = new Date(Date.UTC(max.getUTCFullYear(), max.getUTCMonth() + 1, 1));
   const pct = d => (d - from) / (to - from) * 100;
-  let months = '';
+  let axis = '';
   for (let d = from; d < to; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)))
-    months += `<span class="g-month" style="left:${pct(d)}%">${d.toLocaleDateString('fr-FR', {month:'short', year:'2-digit', timeZone:'UTC'})}</span>`;
-  const row = (name, level, s, e, cls) => `<div class="g-row ${cls}"><div class="g-name" style="padding-left:${8 + level * 14}px" title="${esc(name)}">${esc(name)}</div><div class="g-track"><div class="g-bar" title="${esc(name)} : ${s} → ${e}" style="left:${pct(parse(s))}%;width:${pct(addDays(parse(e), 1)) - pct(parse(s))}%"></div></div></div>`;
-  const wbs = numbering(list);
-  box.innerHTML = `<div class="g-row"><div class="g-name">Tâche</div><div class="g-track">${months}</div></div>` +
-    row(state.project, 0, all.start, all.end, 'g-phase') +
+    axis += `<span class="g-month" style="left:${pct(d)}%">${d.toLocaleDateString('fr-FR', {month:'short', year:'2-digit', timeZone:'UTC'})}</span>`;
+  // numéros de semaine ISO, tant que le projet reste assez court pour les lire
+  if ((to - from) / 864e5 <= 200) for (let d = addDays(from, (8 - from.getUTCDay()) % 7); d < to; d = addDays(d, 7)) {
+    const th = addDays(d, 3), week = Math.floor((th - Date.UTC(th.getUTCFullYear(), 0, 1)) / 6048e5) + 1;
+    axis += `<span class="g-week" style="left:${pct(d)}%">S${week}</span>`;
+  }
+  const short = s => parse(s).toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit', timeZone:'UTC'});
+  const row = (name, level, s, e, cls, color) => {
+    const left = pct(parse(s)), width = pct(addDays(parse(e), 1)) - left;
+    return `<div class="g-row ${cls}" style="--phase:${color}"><div class="g-name" style="padding-left:${8 + level * 12}px" title="${esc(name)}">${esc(name)}</div><div class="g-track"><div class="g-lead" style="width:${left}%"></div><div class="g-bar" title="${esc(name)} : ${s} → ${e}" style="left:${left}%;width:${width}%"></div>${left + width < 88 ? `<span class="g-date" style="left:${left + width}%">${short(s)} - ${short(e)}</span>` : ''}</div></div>`;
+  };
+  const wbs = numbering(list), color = phaseColors(list);
+  box.innerHTML = `<div class="g-title">${esc(state.project)}</div><div class="g-row g-axis"><div class="g-name">Tâche</div><div class="g-track">${axis}</div></div>` +
     visible().map(({t, i, sum}) => {
-      if (sum) { const x = summary(list, i); return row(`${wbs[i]} ${t.activity}`, t.level, x.start, x.end, 'g-phase'); }
-      const d = workDays(t);
-      return row(`${wbs[i]} ${t.activity}`, t.level, d[0], d.at(-1), '');
+      const x = sum ? summary(list, i) : null, d = sum ? [x.start, x.end] : workDays(t);
+      return row(`${wbs[i]} ${t.activity}`, t.level - 1, d[0], d.at(-1), t.level === 1 ? 'g-phase' : '', color[i]);
     }).join('');
 }
 
