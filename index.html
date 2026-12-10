@@ -87,6 +87,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .ms-mark{color:var(--phase);font-size:10px;text-align:center}
 .g-row:not(.g-phase):not(.ms) .g-bar{top:calc(50% - 7px);height:14px}
 .g-n{position:absolute;inset:0;overflow:hidden;text-align:center;line-height:14px;font-size:9px;font-weight:700;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.5);white-space:nowrap;pointer-events:none}
+#tasks tr.sel td{background:#fbdcd8!important}
 .g-grip{position:absolute;top:0;bottom:0;width:30%;max-width:7px;cursor:ew-resize}
 .g-grip.l{left:0}.g-grip.r{right:0}
 .g-handle{position:absolute;z-index:3;top:calc(50% - 5px);width:10px;height:10px;box-sizing:border-box;border-radius:50%;border:2px solid var(--accent);background:#fff;opacity:0;cursor:crosshair;touch-action:none}
@@ -134,7 +135,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.22 · test</span>
+  <span class="brand-ver">v0.0.23 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -167,7 +168,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <div id="right"><div id="gantt"></div></div>
   </div>
   <div class="lk-legend" aria-label="Couleurs des liaisons"><span class="lk-FD">FD : fin → début</span><span class="lk-DD">DD : début → début</span><span class="lk-FF">FF : fin → fin</span></div>
-  <p class="mute">Une tâche de 0 j est un jalon. Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond du début ou de la fin d'une barre vers le début ou la fin d'une autre. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée dans le nom d'une tâche ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
+  <p class="mute">Une tâche de 0 j est un jalon. Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond du début ou de la fin d'une barre vers le début ou la fin d'une autre. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Clic sur une ligne pour la sélectionner (Cmd/Ctrl+clic pour en ajouter, Maj+clic pour une plage), Cmd/Ctrl+Suppr la retire. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée dans le nom d'une tâche ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
 </section>
 
 <section class="view" id="v-macro" hidden>
@@ -447,9 +448,9 @@ function renderTasks() {
       const links = lk('preds', preds, 'Prédécesseurs') + lk('succs', succs, 'Successeurs');
       if (sum) {
         const x = summary(state.tasks, i);
-        return `<tr class="sum" data-row="${t.id}" style="--phase:${color[i]}">${head}<td></td><td>${x.start}</td><td>${x.days}</td><td>${x.end}</td>${links}<td>${num(x.load)} j</td><td>${x.progress}</td></tr>`;
+        return `<tr class="sum${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td></td><td>${x.start}</td><td>${x.days}</td><td>${x.end}</td>${links}<td>${num(x.load)} j</td><td>${x.progress}</td></tr>`;
       }
-      return `<tr class="${t.ms ? 'ms' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td>${field(t,'resource','text')}</td>
+      return `<tr class="${t.ms ? 'ms' : ''}${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td>${field(t,'resource','text')}</td>
       <td>${field(t,'start','date')}</td><td>${field(t.ms ? {...t, days: 0} : t,'days','number','min="0" max="366" title="0 = jalon"')}</td>
       <td>${workDays(t).at(-1)}</td>${links}
       <td>${t.ms ? '—' : `<select data-id="${t.id}" data-f="load"><option value="1" ${t.load === 1 ? 'selected' : ''}>1</option><option value="0.5" ${t.load === 0.5 ? 'selected' : ''}>0,5</option></select>`}</td>
@@ -553,7 +554,7 @@ function applyField(el) {
 $('#tasks').addEventListener('change', e => {
   const el = e.target;
   if (rendering) return;
-  if (el.dataset.sel) { const id = +el.dataset.sel; el.checked ? selected.add(id) : selected.delete(id); return; }
+  if (el.dataset.sel) { const id = +el.dataset.sel; el.checked ? selected.add(id) : selected.delete(id); anchor = id; return paintSelection(); }
   if (el.dataset.f === 'preds' || el.dataset.f === 'succs') return attempt(() => applyField(el));
   applyField(el);
   commit();
@@ -695,6 +696,43 @@ $('#tasks').addEventListener('keydown', e => {
   input?.focus(); input?.setSelectionRange(from, to);
 });
 
+// sélection : clic sur une ligne ; Cmd/Ctrl+clic en ajoute ou en retire une ; Maj+clic prend toute la plage
+let anchor = null;
+function paintSelection() {
+  for (const tr of $('#tasks').rows) {
+    const id = +tr.dataset.row; if (!id) continue;
+    tr.classList.toggle('sel', selected.has(id));
+    tr.querySelector('[data-sel]').checked = selected.has(id);
+  }
+}
+$('#tasks').addEventListener('mousedown', e => {
+  if (e.button || e.target.closest('[data-sel], .tg, th')) return;
+  const id = +e.target.closest('tr')?.dataset.row, add = e.metaKey || e.ctrlKey, range = e.shiftKey;
+  if (add || range) { e.preventDefault(); document.activeElement?.blur(); } // pas de sélection de texte
+  const ids = visible().map(v => v.t.id), from = ids.indexOf(anchor), to = ids.indexOf(id);
+  if (!add) selected.clear();
+  if (id && range && from >= 0) ids.slice(Math.min(from, to), Math.max(from, to) + 1).forEach(x => selected.add(x));
+  else if (id) { add && selected.has(id) ? selected.delete(id) : selected.add(id); anchor = id; }
+  paintSelection();
+});
+// retire des tâches et les liens qui les visaient
+function removeTasks(ids) {
+  state.tasks = state.tasks.filter(t => !ids.has(t.id));
+  state.tasks.forEach(t => { if (t.preds) t.preds = t.preds.filter(l => !ids.has(l.id)); });
+  selected.clear();
+}
+// Cmd+Suppr (ou Ctrl+Suppr) retire les lignes sélectionnées et leurs sous-tâches ; Ctrl+Z les rend
+document.addEventListener('keydown', e => {
+  if (!(e.metaKey || e.ctrlKey) || (e.key !== 'Backspace' && e.key !== 'Delete') || !selected.size || $('#imp').open || !$('#tasks').offsetParent) return;
+  const el = e.target;
+  // en cours de saisie, le raccourci reste celui du champ
+  if (el.matches('input:not([type=checkbox]), textarea') && (!el.closest('#tasks') || el.id === 'project' || el.value !== el.defaultValue)) return;
+  e.preventDefault();
+  const list = state.tasks, ids = new Set();
+  list.forEach((t, i) => { if (selected.has(t.id)) list.slice(i, branchEnd(list, i)).forEach(x => ids.add(x.id)); });
+  fresh = null; removeTasks(ids); commit();
+});
+
 document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
   if (!selected.size) return alert('Coche au moins une ligne.');
   const act = b.dataset.act, n = Math.max(1, Math.round(+$('#n').value) || 1), list = state.tasks;
@@ -705,7 +743,7 @@ document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     list.forEach((t, i) => { if (selected.has(t.id)) list.slice(i, branchEnd(list, i)).forEach(x => ids.add(x.id)); });
     if (act === 'remove') {
       if (!confirm(`Supprimer ${ids.size} ligne(s) ?`)) return;
-      state.tasks = list.filter(t => !ids.has(t.id)); selected.clear();
+      removeTasks(ids);
     } else {
       if (act === 'back' || act === 'fwd') shiftTasks(ids, act === 'back' ? -n : n);
       for (const t of leaves(list).filter(t => ids.has(t.id))) {
