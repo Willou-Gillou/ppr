@@ -73,7 +73,14 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .g-links path{fill:none;stroke:#4b5563;stroke-width:1.3}
 .g-links .hit{stroke:transparent;stroke-width:9;pointer-events:stroke;cursor:pointer}.g-links .hit:hover{stroke:rgba(192,57,43,.35)}
 .g-links .temp{stroke:var(--accent);stroke-dasharray:5 4}
-.g-bar{cursor:crosshair;touch-action:none}
+.g-bar{cursor:grab;touch-action:none}
+.g-track .g-bar{z-index:3}
+.g-grip{position:absolute;top:0;bottom:0;width:30%;max-width:7px;cursor:ew-resize}
+.g-grip.l{left:0}.g-grip.r{right:0}
+.g-handle{position:absolute;z-index:3;top:calc(50% - 5px);width:10px;height:10px;margin-left:2px;box-sizing:border-box;border-radius:50%;border:2px solid var(--accent);background:#fff;opacity:0;cursor:crosshair;touch-action:none}
+.g-row:hover .g-handle{opacity:1}
+@media (hover:none){.g-handle{opacity:1}}
+.g-tip{position:fixed;z-index:20;pointer-events:none;background:#111827;color:#fff;font-size:11px;padding:4px 8px;border-radius:6px;white-space:nowrap}
 #tasks td input.lk{width:84px}#tasks td input[data-f=resource]{min-width:96px}.g-date{padding-left:14px!important}
 #split[data-pos=off] #left{width:100%!important;max-width:100%;border:0;resize:none}#split[data-pos=off] #right{display:none}
 /* Gantt au-dessus : il porte ses propres noms de tâches et défile à part */
@@ -91,11 +98,12 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .g-track{flex:1;position:relative;overflow:hidden}
 .g-bar{position:absolute;top:calc(50% - 6px);height:12px;min-width:3px;border-radius:4px;background:linear-gradient(rgba(255,255,255,.35),rgba(0,0,0,.18)),var(--phase,#374151);box-shadow:0 1px 2px rgba(0,0,0,.3)}
 /* tâche mère : barre sombre à crochets, posée sur une zone teintée qui couvre ses sous-tâches */
-.g-phase .g-bar{top:calc(50% - 6px);height:13px;min-width:14px;border-radius:0;box-shadow:none;background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)),var(--phase,#374151);clip-path:polygon(0 0,100% 0,100% 100%,calc(100% - 7px) 46%,7px 46%,0 100%)}
+.g-phase .g-bar{top:calc(50% - 6px);height:13px;min-width:14px;border-radius:0;box-shadow:none;background:none}
+.g-phase .g-bar::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)),var(--phase,#374151);clip-path:polygon(0 0,100% 0,100% 100%,calc(100% - 7px) 46%,7px 46%,0 100%)}
 .g-zone{position:absolute;top:0;bottom:-1px;opacity:.13;border-left:1px solid;border-right:1px solid;background:currentColor}
 .g-zone.last{bottom:3px;border-bottom:2px solid;border-radius:0 0 4px 4px}
-.g-date{position:absolute;top:calc(50% - 7px);padding-left:6px;color:#6b7280;white-space:nowrap}
-.g-axis{position:relative;z-index:3;background:#111827;color:#fff;border:0;transform:translateY(var(--sy))}
+.g-date{position:absolute;top:calc(50% - 7px);padding-left:16px;color:#6b7280;white-space:nowrap}
+.g-axis{position:relative;z-index:4;background:#111827;color:#fff;border:0;transform:translateY(var(--sy))}
 .g-month{position:absolute;top:3px;padding-left:4px;border-left:1px solid #4b5563;font-weight:700;white-space:nowrap}
 .g-week{position:absolute;top:19px;font-size:9.5px;color:#9ca3af;white-space:nowrap;padding-left:2px}
 @media (max-width:900px){#split{display:block}#left{width:100%!important;max-width:100%;resize:none;border-right:0}}
@@ -115,7 +123,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.15 · test</span>
+  <span class="brand-ver">v0.0.16 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -147,7 +155,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
       <button id="bAddEnd" class="add-end">＋ Ajouter une ligne</button></div>
     <div id="right"><div id="gantt"></div></div>
   </div>
-  <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou glisse d'une barre à une autre dans le Gantt. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
+  <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond au bout d'une barre vers une autre tâche. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
 </section>
 
 <section class="view" id="v-macro" hidden>
@@ -523,9 +531,46 @@ $('#tasks').addEventListener('change', e => {
   const el = e.target;
   if (rendering) return;
   if (el.dataset.sel) { const id = +el.dataset.sel; el.checked ? selected.add(id) : selected.delete(id); return; }
+  if (el.dataset.f === 'preds' || el.dataset.f === 'succs') return attempt(() => applyField(el));
   applyField(el);
   commit();
 });
+
+// applique une modification ; si les liens déplacent d'autres tâches (hors « direct »), l'annonce et demande l'accord
+function attempt(change, direct = new Set()) {
+  const before = new Map(leaves(state.tasks).map(t => [t.id, t.start])), backup = JSON.stringify(state);
+  change();
+  const removed = schedule(state.tasks), wbs = numbering(state.tasks);
+  const moved = leaves(state.tasks).filter(t => !direct.has(t.id) && before.has(t.id) && before.get(t.id) !== t.start);
+  if (moved.length) {
+    const day = (d, other) => d.split('-').reverse().slice(0, d.slice(0, 4) === other.slice(0, 4) ? 2 : 3).join('/');
+    const name = t => `${wbs[state.tasks.indexOf(t)]} « ${t.activity} »`;
+    const move = t => `du ${day(before.get(t.id), t.start)} au ${day(t.start, before.get(t.id))}`;
+    const text = moved.length === 1
+      ? `La tâche ${name(moved[0])} va être déplacée ${move(moved[0])} pour que la liaison puisse être prise en compte.`
+      : `Ces tâches vont être déplacées pour que la liaison puisse être prise en compte :\n\n`
+        + moved.slice(0, 12).map(t => `• ${name(t)} : ${move(t)}`).join('\n') + (moved.length > 12 ? `\n… et ${moved.length - 12} autre(s)` : '');
+    if (!confirm(text)) { state = JSON.parse(backup); schedule(state.tasks); render(); return; }
+  }
+  commit();
+  if (removed) alert(`${removed} lien(s) impossible(s) (boucle, ou entre une tâche mère et sa fille) : retiré(s).`);
+}
+
+// décale des tâches de « step » jours ouvrés ; vrai si un prédécesseur en a retenu une
+function shiftTasks(ids, step) {
+  const list = state.tasks; let held = false;
+  for (const t of leaves(list).filter(t => ids.has(t.id))) {
+    if (!earliest.has(t.id)) t.start = shiftWork(t.start, step);
+    else if (!parentsOf(list, list.indexOf(t)).some(a => (list[a].preds || []).some(l => {
+      const j = list.findIndex(x => x.id === l.id);
+      return j >= 0 && leafIndexes(list, j).some(k => ids.has(list[k].id));
+    }))) {
+      const want = (t.delay || 0) + step;
+      held ||= want < 0; t.delay = Math.max(0, want);
+    }
+  }
+  return held;
+}
 
 function fold(i, closed) {
   const t = state.tasks[i]; t.collapsed = closed;
@@ -638,15 +683,12 @@ document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     if (act === 'remove') {
       if (!confirm(`Supprimer ${ids.size} ligne(s) ?`)) return;
       state.tasks = list.filter(t => !ids.has(t.id)); selected.clear();
-    } else for (const t of leaves(list).filter(t => ids.has(t.id))) {
-      const step = act === 'back' ? -n : act === 'fwd' ? n : 0;
-      if (step && !earliest.has(t.id)) t.start = shiftWork(t.start, step);
-      else if (step && !parentsOf(list, list.indexOf(t)).some(a => (list[a].preds || []).some(l => {
-        const j = list.findIndex(x => x.id === l.id);
-        return j >= 0 && leafIndexes(list, j).some(k => ids.has(list[k].id));
-      }))) t.delay = Math.max(0, (t.delay || 0) + step);
-      if (act === 'shorter') t.days = Math.max(1, t.days - n);
-      if (act === 'longer') t.days = Math.min(366, t.days + n);
+    } else {
+      if (act === 'back' || act === 'fwd') shiftTasks(ids, act === 'back' ? -n : n);
+      for (const t of leaves(list).filter(t => ids.has(t.id))) {
+        if (act === 'shorter') t.days = Math.max(1, t.days - n);
+        if (act === 'longer') t.days = Math.min(366, t.days + n);
+      }
     }
   }
   commit();
@@ -700,13 +742,16 @@ document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
 });
 
 // --- Aperçu Gantt à droite du tableur : même hiérarchie ---
+let span = null; // période affichée par le Gantt
 function renderGantt() {
   const box = $('#gantt'), list = state.tasks;
   if (!list.length) { box.textContent = 'Aucune tâche.'; return; }
   const all = summary([{level:0}, ...list], 0);
   const min = parse(all.start), max = parse(all.end);
   const from = new Date(Date.UTC(min.getUTCFullYear(), min.getUTCMonth(), 1));
-  const to = new Date(Date.UTC(max.getUTCFullYear(), max.getUTCMonth() + 1, 1));
+  const end = addDays(max, 14); // marge pour allonger ou décaler à la souris
+  const to = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 1));
+  span = {from, to};
   const pct = d => (d - from) / (to - from) * 100;
   let axis = '';
   for (let d = from; d < to; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)))
@@ -718,7 +763,7 @@ function renderGantt() {
   }
   const row = (label, s, e, cls, color, zones = '', id = '') => {
     const left = pct(parse(s)), width = pct(addDays(parse(e), 1)) - left;
-    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:${color}"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar" title="${esc(label)} : ${s} → ${e}" style="left:${left}%;width:${width}%"></div>${left + width < 80 ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>` : ''}</div></div>`;
+    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:${color}"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar" title="${esc(label)} : ${s} → ${e}" style="left:${left}%;width:${width}%">${id && cls !== 'g-phase' ? '<i class="g-grip l"></i><i class="g-grip r"></i>' : ''}</div>${id ? `<i class="g-handle" style="left:${left + width}%" title="Glisser vers une autre tâche pour la relier"></i>` : ''}${left + width < 80 ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>` : ''}</div></div>`;
   };
   const wbs = numbering(list), color = phaseColors(list), parents = [];
   box.innerHTML = `<div class="g-row g-axis"><div class="g-name">Tâche</div><div class="g-track">${axis}</div></div>` +
@@ -781,23 +826,88 @@ function drawLinks() {
   box.append(svg);
 }
 new ResizeObserver(drawLinks).observe($('#gantt'));
-// glisser d'une barre à une autre crée un lien fin → début ; cliquer sur une flèche le supprime
-$('#gantt').addEventListener('pointerdown', e => {
-  const bar = e.target.closest('.g-bar'), from = +bar?.closest('[data-id]')?.dataset.id;
-  if (!from || e.button) return;
-  e.preventDefault();
-  const o = $('#gantt').getBoundingClientRect(), a = barBox(from);
-  const line = SVG('path', {class: 'temp'}); $('.g-links').append(line);
-  const move = ev => line.setAttribute('d', `M${a.r} ${a.y}L${ev.clientX - o.left} ${ev.clientY - o.top}`);
+// à la souris : la barre se déplace, ses bords l'allongent ou la raccourcissent, le rond la relie à une autre tâche
+const frDay = d => d.split('-').reverse().join('/');
+function follow(move, done) {
   const stop = ev => {
     removeEventListener('pointermove', move); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); removeEventListener('keydown', cancel);
-    line.remove();
-    if (ev?.type !== 'pointerup') return;
-    const to = +document.elementFromPoint(ev.clientX, ev.clientY)?.closest('#gantt .g-row')?.dataset.id;
-    if (to && to !== from) { link(from, to); commit(); }
+    done(ev?.type === 'pointerup' ? ev : null);
   };
   const cancel = ev => { if (ev.key === 'Escape') stop(); };
   addEventListener('pointermove', move); addEventListener('pointerup', stop); addEventListener('pointercancel', stop); addEventListener('keydown', cancel);
+}
+function dragLink(from) {
+  const o = $('#gantt').getBoundingClientRect(), a = barBox(from);
+  const line = SVG('path', {class: 'temp'}); $('.g-links').append(line);
+  follow(ev => line.setAttribute('d', `M${a.r} ${a.y}L${ev.clientX - o.left} ${ev.clientY - o.top}`), ev => {
+    line.remove();
+    if (!ev) return;
+    const to = +document.elementFromPoint(ev.clientX, ev.clientY)?.closest('#gantt .g-row')?.dataset.id;
+    if (to && to !== from) attempt(() => link(from, to));
+  });
+}
+// dates proposées pour un déplacement de « delta » jours calendaires (mode : move, start ou end)
+function proposal(i, mode, delta) {
+  const t = state.tasks[i], sum = isSum(state.tasks, i);
+  const x = sum ? summary(state.tasks, i) : null, d = sum ? [x.start, x.end] : workDays(t);
+  const first = d[0], lastDay = d.at(-1), snap = (date, n) => iso(nextWork(addDays(parse(date), n), n < 0 ? -1 : 1));
+  if (mode === 'end') {
+    let end = iso(nextWork(addDays(parse(lastDay), delta), -1));
+    if (end < first) end = first;
+    const days = Math.min(366, workDiff(first, end) + 1);
+    return {start: first, end: shiftWork(first, days - 1), days};
+  }
+  let start = snap(first, delta);
+  if (mode === 'start') {
+    if (start > lastDay) start = lastDay;
+    return {start, end: lastDay, days: Math.min(366, workDiff(start, lastDay) + 1)};
+  }
+  const step = start >= first ? workDiff(first, start) : -workDiff(start, first);
+  return {start, end: shiftWork(lastDay, step), step};
+}
+function dragBar(e, id, mode) {
+  const bar = e.target.closest('.g-bar'), i = state.tasks.findIndex(t => t.id === id), x0 = e.clientX;
+  const total = (span.to - span.from) / 864e5, px = bar.parentElement.getBoundingClientRect().width / total;
+  const handle = bar.parentElement.querySelector('.g-handle'), style = bar.getAttribute('style'), at = handle.style.left;
+  const tip = document.createElement('div'); tip.className = 'g-tip';
+  let p = null;
+  const put = (s, end) => {
+    const left = (parse(s) - span.from) / 864e5 / total * 100, width = (addDays(parse(end), 1) - parse(s)) / 864e5 / total * 100;
+    bar.style.left = left + '%'; bar.style.width = width + '%'; handle.style.left = left + width + '%'; drawLinks();
+  };
+  follow(ev => {
+    if (!p && Math.abs(ev.clientX - x0) < 4) return; // un simple clic ne change rien
+    p = proposal(i, mode, Math.round((ev.clientX - x0) / px));
+    put(p.start, p.end);
+    tip.textContent = `${frDay(p.start)} → ${frDay(p.end)}${p.days ? ` · ${p.days} j` : ''}`;
+    tip.style.left = ev.clientX + 12 + 'px'; tip.style.top = ev.clientY + 14 + 'px';
+    document.body.append(tip);
+  }, ev => {
+    tip.remove(); bar.setAttribute('style', style); handle.style.left = at; drawLinks();
+    if (!ev || !p) return;
+    const t = state.tasks[i];
+    const ids = new Set(state.tasks.slice(i, branchEnd(state.tasks, i)).map(x => x.id));
+    attempt(() => {
+      if (mode === 'end') t.days = p.days;
+      else if (mode === 'start') {
+        const end = p.end;
+        setStart(t, p.start);
+        const real = earliest.has(t.id) && p.start < earliest.get(t.id) ? earliest.get(t.id) : p.start;
+        t.days = Math.min(366, workDiff(real, end) + 1);
+      } else if (isSum(state.tasks, i)) {
+        if (p.step && shiftTasks(ids, p.step)) alert('Certaines tâches sont retenues par leurs prédécesseurs.');
+      } else if (p.step) setStart(t, p.start);
+    }, ids);
+  });
+}
+$('#gantt').addEventListener('pointerdown', e => {
+  const id = +e.target.closest('.g-row')?.dataset.id;
+  if (!id || e.button) return;
+  const handle = e.target.closest('.g-handle'), bar = e.target.closest('.g-bar');
+  if (!handle && !bar) return;
+  e.preventDefault();
+  if (handle) dragLink(id);
+  else dragBar(e, id, e.target.classList.contains('l') ? 'start' : e.target.classList.contains('r') ? 'end' : 'move');
 });
 $('#gantt').addEventListener('click', e => {
   const from = +e.target.dataset?.from, to = +e.target.dataset?.to;
