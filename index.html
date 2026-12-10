@@ -45,7 +45,7 @@ input[type=checkbox]:checked{background:var(--accent)}input[type=checkbox]:check
 #tasks .proj td{background:#fdf0ee;border-bottom:2px solid var(--accent);font-weight:700}#tasks .proj input{font-size:14px;font-weight:700;color:#2c3e50}
 #tasks .sum td{background:#f7f8fa;font-weight:600}
 #tasks td:nth-child(2){border-left:4px solid var(--phase,transparent);color:var(--mute);font-variant-numeric:tabular-nums}
-.act{display:flex;align-items:center;gap:2px;min-width:300px}.act input{font-weight:inherit}
+.act{display:flex;align-items:center;gap:2px;min-width:220px}.act input{font-weight:inherit}
 .tg{border:0;background:none;padding:0;width:20px;flex:none;color:var(--accent)}
 button.add-end{display:block;width:100%;border:0;border-radius:0;background:none;color:var(--accent);text-align:left;padding:8px 12px;position:sticky;left:0}button.add-end:hover{background:#fff5f5}
 #grid td,#grid th{min-width:34px;text-align:center;border-right:1px solid #f0f0f0;padding:5px 4px}
@@ -58,20 +58,23 @@ button.add-end{display:block;width:100%;border:0;border-radius:0;background:none
 .mute{color:var(--mute)}
 dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);box-shadow:0 8px 32px rgba(0,0,0,.2)}dialog::backdrop{background:rgba(0,0,0,.4)}
 .map{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:8px 0}.map label{display:flex;flex-direction:column;gap:2px}
-/* aperçu Gantt */
-#mini{margin-bottom:14px}#mini summary{cursor:pointer;font-weight:700;color:var(--ink);margin-bottom:6px}#mini .scroll{max-height:34vh}
-#gantt{min-width:760px;font-size:11.5px}
-.g-title{text-align:center;font-size:15px;font-weight:700;color:#2c3e50;padding:6px}
-.g-row{display:flex;align-items:stretch;min-height:19px;border-bottom:1px solid #eee}
-.g-name{width:240px;flex:none;padding:2px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-left:6px solid var(--phase,transparent)}
+/* tableur à gauche, aperçu Gantt à droite, lignes alignées */
+#split{display:flex;align-items:flex-start;max-height:68vh;overflow-y:auto;border:1px solid var(--line);border-radius:8px;--sy:0px}
+#left{flex:none;width:64%;min-width:320px;max-width:85%;overflow-x:auto;resize:horizontal;border-right:3px solid #d3d8df}
+#right{flex:1;min-width:0;overflow-x:auto}
+#split.no-gantt #left{width:100%!important;max-width:100%;border:0;resize:none}#split.no-gantt #right{display:none}
+#tasks th{transform:translateY(var(--sy))}#tasks td select{min-width:52px}
+#tasks th,#tasks td{padding:4px 6px}#tasks th{height:36px}#tasks tr{height:33px}
+#gantt{min-width:380px;font-size:10.5px}
+.g-row{display:flex;box-sizing:border-box;height:33px;border-bottom:1px solid #eee}
 .g-track{flex:1;position:relative;overflow:hidden}
-.g-phase .g-name{background:var(--phase,#374151);color:#fff;font-weight:700}
-.g-lead{position:absolute;left:0;top:50%;border-top:1px dashed #cfd3d9}
-.g-bar{position:absolute;top:4px;height:11px;min-width:3px;border-radius:4px;background:linear-gradient(rgba(255,255,255,.35),rgba(0,0,0,.18)),var(--phase,#374151);box-shadow:0 1px 2px rgba(0,0,0,.3)}
-.g-date{position:absolute;top:3px;padding-left:6px;font-size:10px;color:#9ca3af;white-space:nowrap}
-.g-axis{background:#111827;color:#fff;border:0;min-height:34px}.g-axis .g-name{border:0;align-self:center;font-weight:700}
-.g-month{position:absolute;top:2px;padding-left:4px;border-left:1px solid #4b5563;font-weight:700;white-space:nowrap}
+.g-bar{position:absolute;top:calc(50% - 6px);height:12px;min-width:3px;border-radius:4px;background:linear-gradient(rgba(255,255,255,.35),rgba(0,0,0,.18)),var(--phase,#374151);box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.g-phase .g-bar{top:calc(50% - 4px);height:8px;border-radius:2px}
+.g-date{position:absolute;top:calc(50% - 7px);padding-left:6px;color:#6b7280;white-space:nowrap}
+.g-axis{position:relative;z-index:3;background:#111827;color:#fff;border:0;transform:translateY(var(--sy))}
+.g-month{position:absolute;top:3px;padding-left:4px;border-left:1px solid #4b5563;font-weight:700;white-space:nowrap}
 .g-week{position:absolute;top:19px;font-size:9.5px;color:#9ca3af;white-space:nowrap;padding-left:2px}
+@media (max-width:900px){#split{display:block}#left{width:100%!important;max-width:100%;resize:none;border-right:0}}
 </style>
 </head>
 <body>
@@ -88,13 +91,12 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.10 · test</span>
+  <span class="brand-ver">v0.0.11 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
 
 <section class="view" id="v-table">
-  <details open id="mini"><summary>Aperçu Gantt</summary><div class="scroll"><div id="gantt"></div></div></details>
   <h2>Tâches et affectations</h2>
   <div class="bar">
     <button class="pri" id="bAdd">+ Ligne</button>
@@ -111,9 +113,14 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <span class="sep"></span>
     <button id="bFold">Tout réduire</button>
     <button id="bUnfold">Tout développer</button>
+    <span class="sep"></span>
+    <button id="bGantt" aria-pressed="true">Aperçu Gantt</button>
   </div>
-  <div class="scroll" id="tscroll"><table id="tasks"></table>
-    <button id="bAddEnd" class="add-end">＋ Ajouter une ligne</button></div>
+  <div id="split">
+    <div id="left"><table id="tasks"></table>
+      <button id="bAddEnd" class="add-end">＋ Ajouter une ligne</button></div>
+    <div id="right"><div id="gantt"></div></div>
+  </div>
   <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Entrée ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
 </section>
 
@@ -292,7 +299,7 @@ function renderTasks() {
   $('#tasks').innerHTML = '<tr><th></th><th>N°</th><th>Nom de la tâche</th><th>Ressource</th><th>Début</th><th>Durée (j)</th><th>Fin</th><th>Charge</th><th>Suivi %</th></tr>' +
     `<tr class="proj"><td></td><td>0</td><td colspan="7"><input id="project" value="${esc(state.project)}" aria-label="Nom du projet"></td></tr>` +
     visible().map(({t, i, sum}) => {
-      const name = `<div class="act" style="padding-left:${t.level * 20}px">${sum
+      const name = `<div class="act" style="padding-left:${t.level * 16}px">${sum
         ? `<button class="tg" data-tg="${t.id}" aria-expanded="${!t.collapsed}" title="${t.collapsed ? 'Développer' : 'Réduire'}">${t.collapsed ? '▸' : '▾'}</button>`
         : '<span class="tg"></span>'}${field(t, 'activity', 'text')}</div>`;
       const head = `<td><input type="checkbox" data-sel="${t.id}" ${selected.has(t.id) ? 'checked' : ''}></td><td>${wbs[i]}</td><td>${name}</td>`;
@@ -531,7 +538,7 @@ document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
   document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + b.dataset.view);
 });
 
-// --- Aperçu Gantt au-dessus du tableur : même hiérarchie ---
+// --- Aperçu Gantt à droite du tableur : même hiérarchie ---
 function renderGantt() {
   const box = $('#gantt'), list = state.tasks;
   if (!list.length) { box.textContent = 'Aucune tâche.'; return; }
@@ -548,18 +555,33 @@ function renderGantt() {
     const th = addDays(d, 3), week = Math.floor((th - Date.UTC(th.getUTCFullYear(), 0, 1)) / 6048e5) + 1;
     axis += `<span class="g-week" style="left:${pct(d)}%">S${week}</span>`;
   }
-  const short = s => parse(s).toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit', timeZone:'UTC'});
-  const row = (name, level, s, e, cls, color) => {
+  const row = (label, s, e, cls, color) => {
     const left = pct(parse(s)), width = pct(addDays(parse(e), 1)) - left;
-    return `<div class="g-row ${cls}" style="--phase:${color}"><div class="g-name" style="padding-left:${8 + level * 12}px" title="${esc(name)}">${esc(name)}</div><div class="g-track"><div class="g-lead" style="width:${left}%"></div><div class="g-bar" title="${esc(name)} : ${s} → ${e}" style="left:${left}%;width:${width}%"></div>${left + width < 88 ? `<span class="g-date" style="left:${left + width}%">${short(s)} - ${short(e)}</span>` : ''}</div></div>`;
+    return `<div class="g-row ${cls}" style="--phase:${color}"><div class="g-track"><div class="g-bar" title="${esc(label)} : ${s} → ${e}" style="left:${left}%;width:${width}%"></div>${left + width < 80 ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>` : ''}</div></div>`;
   };
   const wbs = numbering(list), color = phaseColors(list);
-  box.innerHTML = `<div class="g-title">${esc(state.project)}</div><div class="g-row g-axis"><div class="g-name">Tâche</div><div class="g-track">${axis}</div></div>` +
+  box.innerHTML = `<div class="g-row g-axis"><div class="g-track">${axis}</div></div>` +
+    row(state.project, all.start, all.end, 'g-phase', '#374151') +
     visible().map(({t, i, sum}) => {
       const x = sum ? summary(list, i) : null, d = sum ? [x.start, x.end] : workDays(t);
-      return row(`${wbs[i]} ${t.activity}`, t.level - 1, d[0], d.at(-1), t.level === 1 ? 'g-phase' : '', color[i]);
+      return row(`${wbs[i]} ${t.activity}`, d[0], d.at(-1), sum ? 'g-phase' : '', color[i]);
     }).join('');
+  align();
 }
+// chaque ligne du Gantt prend la hauteur de la ligne du tableau qui lui fait face
+function align() {
+  const rows = $('#tasks').rows, bars = $('#gantt').children;
+  for (let i = 0; i < bars.length && i < rows.length; i++) {
+    const h = rows[i].getBoundingClientRect().height;
+    if (h) bars[i].style.height = h + 'px';
+  }
+}
+$('#split').addEventListener('scroll', e => e.currentTarget.style.setProperty('--sy', e.currentTarget.scrollTop + 'px'));
+new ResizeObserver(align).observe($('#tasks'));
+$('#bGantt').onclick = e => {
+  const hidden = $('#split').classList.toggle('no-gantt');
+  e.currentTarget.setAttribute('aria-pressed', !hidden);
+};
 
 // --- Import d'un Cost Model (.xlsx ou .csv), lu dans le navigateur ---
 async function unzip(buf) {
