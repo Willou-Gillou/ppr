@@ -29,18 +29,34 @@ td input{border:0;padding:3px;width:100%;background:transparent}
 .over{font-weight:700;text-decoration:underline}
 .legend span{padding:2px 8px;border-radius:4px;border:1px solid var(--line)}
 .mute{color:var(--mute)}
+nav{display:flex;gap:4px;padding:10px 16px 0}nav button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.view[hidden]{display:none}
+dialog{border:1px solid var(--line);border-radius:8px;max-width:min(900px,95vw)}
+.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:8px 0}.map label{display:flex;flex-direction:column;gap:2px}
+#gantt{min-width:760px}.g-row{display:flex;border-bottom:1px solid var(--line);min-height:26px;align-items:center}
+.g-name{width:220px;flex:none;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.g-phase{font-weight:600;background:#eef1f5}
+.g-track{flex:1;position:relative;align-self:stretch}.g-bar{position:absolute;top:6px;height:14px;border-radius:4px;background:#7c9be8}
+.g-phase .g-bar{background:var(--acc)}.g-month{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);padding-left:4px;font-size:12px;color:var(--mute);white-space:nowrap}
 </style>
 </head>
 <body>
 <header>
-  <h1>PPR — Project Planning &amp; Resource <small>v0.0.1 · test</small></h1>
+  <h1>PPR — Project Planning &amp; Resource <small>v0.0.2 · test</small></h1>
+  <button class="pri" id="bImport">Importer un Cost Model</button>
+  <input type="file" id="cost" accept=".xlsx,.csv" hidden>
   <button id="bJson">Sauvegarder (JSON)</button>
   <button id="bLoad">Ouvrir (JSON)</button>
   <input type="file" id="file" accept=".json" hidden>
-  <button class="pri" id="bCsv">Exporter RCS (CSV)</button>
+  <button id="bCsv">Exporter RCS (CSV)</button>
 </header>
 
-<section>
+<nav>
+  <button data-view="table" aria-selected="true">Tableur</button>
+  <button data-view="macro" aria-selected="false">Macro-planning</button>
+  <button data-view="rcs" aria-selected="false">RCS</button>
+</nav>
+
+<section class="view" id="v-table">
   <h2>Tâches et affectations</h2>
   <div class="bar">
     <button class="pri" id="bAdd">+ Ligne</button>
@@ -56,7 +72,12 @@ td input{border:0;padding:3px;width:100%;background:transparent}
   <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus).</p>
 </section>
 
-<section>
+<section class="view" id="v-macro" hidden>
+  <h2>Vue Macro-planning</h2>
+  <div class="scroll"><div id="gantt"></div></div>
+</section>
+
+<section class="view" id="v-rcs" hidden>
   <h2>Versions</h2>
   <div class="bar">
     <input id="vname" placeholder="Nom de la version (ex. v1 Dupont)">
@@ -67,17 +88,30 @@ td input{border:0;padding:3px;width:100%;background:transparent}
   <div class="bar legend">
     <span class="del">Annulation</span><span class="mod">Modification</span><span class="add">Ajout</span><span class="ret">Retour planif (clic sur une case modifiée)</span>
   </div>
-</section>
-
-<section>
   <h2>Vue RCS</h2>
   <div class="bar"><label>Mois <select id="month"></select></label><span class="mute" id="summary"></span></div>
   <div class="scroll"><table id="grid"></table></div>
 </section>
 
+<dialog id="imp">
+  <h2>Importer un Cost Model</h2>
+  <div class="bar">
+    <label>Feuille <select id="sheet"></select></label>
+    <label>Ligne des en-têtes <input type="number" id="head" min="1" value="1" style="width:70px"></label>
+  </div>
+  <p class="mute">Indique à quelle colonne correspond chaque champ.</p>
+  <div class="map" id="map"></div>
+  <div class="bar">
+    <label>Début par défaut <input type="date" id="dstart"></label>
+    <label><input type="checkbox" id="replace" checked> Remplacer les lignes existantes</label>
+  </div>
+  <div class="scroll" style="max-height:25vh"><table id="preview"></table></div>
+  <div class="bar" style="margin:8px 0 0"><button class="pri" id="doImp">Importer</button><button id="noImp">Annuler</button></div>
+</dialog>
+
 <script>
 'use strict';
-const KEY = 'ppr.v1', YEAR = 2026;
+const KEY = 'ppr.v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const iso = d => d.toISOString().slice(0, 10);
@@ -123,7 +157,7 @@ function valid(s) {
       t && Number.isInteger(t.id) && /^\d{4}-\d{2}-\d{2}$/.test(t.start) && !isNaN(parse(t.start))
       && Number.isInteger(t.days) && t.days >= 1 && t.days <= 366 && (t.load === 0.5 || t.load === 1)));
 }
-let state = demo(), month = new Date().getUTCFullYear() === YEAR ? new Date().getUTCMonth() : 0;
+let state = demo(), month = iso(new Date()).slice(0, 7);
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (valid(s)) state = s; } catch (e) {}
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
@@ -170,8 +204,12 @@ function renderVersions(keep) {
 function renderGrid() {
   const ref = reference(), now = cells(state.tasks), old = ref ? cells(ref.tasks) : null;
   const names = [...new Set([...now.keys(), ...(old ? old.keys() : [])].map(k => k.slice(0, k.lastIndexOf('|'))))].sort();
+  const months = years(state.tasks, ref ? ref.tasks : []).flatMap(y => Array.from({length:12}, (_, i) => new Date(Date.UTC(y, i, 1))));
+  if (!months.some(d => iso(d).startsWith(month))) month = iso(months[0]).slice(0, 7);
+  $('#month').innerHTML = months.map(d => `<option value="${iso(d).slice(0, 7)}">${d.toLocaleDateString('fr-FR', {month:'long', year:'numeric', timeZone:'UTC'})}</option>`).join('');
+  $('#month').value = month;
   const days = [];
-  for (let d = new Date(Date.UTC(YEAR, month, 1)); d.getUTCMonth() === month; d = addDays(d, 1)) days.push(d);
+  for (let d = parse(month + '-01'); iso(d).startsWith(month); d = addDays(d, 1)) days.push(d);
   let changes = 0;
   if (old) for (const k of new Set([...now.keys(), ...old.keys()])) if (kind(old.get(k), now.get(k))) changes++;
   $('#summary').textContent = old ? `${changes} case(s) modifiée(s) sur l'ensemble du planning` : '';
@@ -186,7 +224,7 @@ function renderGrid() {
       return `<td class="${cls}" title="${esc(tip)}" ${diff ? `data-k="${esc(k)}"` : ''}>${c ? String(c.v).replace('.', ',') : ''}</td>`;
     }).join('') + '</tr>').join('');
 }
-function render(keep) { renderTasks(); renderVersions(keep); renderGrid(); }
+function render(keep) { renderTasks(); renderVersions(keep); renderGrid(); renderGantt(); }
 function commit() { save(); render(); }
 
 $('#tasks').addEventListener('change', e => {
@@ -231,11 +269,13 @@ $('#grid').addEventListener('click', e => {
   const i = state.returns.indexOf(k); i < 0 ? state.returns.push(k) : state.returns.splice(i, 1);
   save(); renderGrid();
 });
-$('#month').innerHTML = Array.from({length:12}, (_, i) =>
-  `<option value="${i}">${new Date(Date.UTC(YEAR, i, 1)).toLocaleDateString('fr-FR', {month:'long', year:'numeric', timeZone:'UTC'})}</option>`).join('');
-$('#month').value = month;
-$('#month').onchange = e => { month = +e.target.value; renderGrid(); };
-
+$('#month').onchange = e => { month = e.target.value; renderGrid(); };
+// années couvertes par les tâches (et la version comparée), au minimum l'année en cours
+function years(...lists) {
+  const y = lists.flat().flatMap(t => { const d = workDays(t); return [+d[0].slice(0, 4), +d.at(-1).slice(0, 4)]; });
+  const cur = new Date().getUTCFullYear(), min = Math.min(cur, ...y), max = Math.max(cur, ...y);
+  return Array.from({length: max - min + 1}, (_, i) => min + i);
+}
 function download(name, text, type) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click();
@@ -243,7 +283,8 @@ function download(name, text, type) {
 }
 $('#bCsv').onclick = () => {
   const now = cells(state.tasks), days = [];
-  for (let d = new Date(Date.UTC(YEAR, 0, 1)); d.getUTCFullYear() === YEAR; d = addDays(d, 1)) days.push(iso(d));
+  const y = years(state.tasks);
+  for (let d = new Date(Date.UTC(y[0], 0, 1)); d.getUTCFullYear() <= y.at(-1); d = addDays(d, 1)) days.push(iso(d));
   const q = s => { s = String(s); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
   const names = [...new Set(state.tasks.map(t => t.resource).filter(r => String(r).trim()))].sort();
   const rows = [['Ressource', ...days.map(d => d.split('-').reverse().join('/'))].join(';'),
@@ -258,6 +299,167 @@ $('#file').onchange = async e => {
     const s = JSON.parse(await f.text()); if (!valid(s)) throw 0;
     state = s; selected.clear(); save(); render('');
   } catch (err) { alert('Fichier PPR invalide.'); }
+};
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + b.dataset.view);
+});
+
+// --- Vue macro-planning : une barre par phase puis par activité ---
+function renderGantt() {
+  const box = $('#gantt');
+  if (!state.tasks.length) { box.textContent = 'Aucune tâche.'; return; }
+  const phases = new Map();
+  for (const t of state.tasks) {
+    const days = workDays(t), s = days[0], e = days.at(-1), ph = t.phase || 'Sans phase';
+    if (!phases.has(ph)) phases.set(ph, new Map());
+    const acts = phases.get(ph), r = acts.get(t.activity);
+    acts.set(t.activity, r ? [s < r[0] ? s : r[0], e > r[1] ? e : r[1]] : [s, e]);
+  }
+  const spans = [...phases.values()].flatMap(a => [...a.values()]);
+  const min = parse(spans.map(x => x[0]).sort()[0]), max = parse(spans.map(x => x[1]).sort().at(-1));
+  const from = new Date(Date.UTC(min.getUTCFullYear(), min.getUTCMonth(), 1));
+  const to = new Date(Date.UTC(max.getUTCFullYear(), max.getUTCMonth() + 1, 1));
+  const pct = d => (d - from) / (to - from) * 100;
+  let months = '';
+  for (let d = from; d < to; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)))
+    months += `<span class="g-month" style="left:${pct(d)}%">${d.toLocaleDateString('fr-FR', {month:'short', year:'2-digit', timeZone:'UTC'})}</span>`;
+  const row = (name, [s, e], cls) => `<div class="g-row ${cls}"><div class="g-name" title="${esc(name)}">${esc(name)}</div><div class="g-track"><div class="g-bar" title="${esc(name)} : ${s} → ${e}" style="left:${pct(parse(s))}%;width:${pct(addDays(parse(e), 1)) - pct(parse(s))}%"></div></div></div>`;
+  box.innerHTML = `<div class="g-row"><div class="g-name">Phase / activité</div><div class="g-track">${months}</div></div>` +
+    [...phases].map(([ph, acts]) => {
+      const v = [...acts.values()];
+      return row(ph, [v.map(x => x[0]).sort()[0], v.map(x => x[1]).sort().at(-1)], 'g-phase') + [...acts].map(([a, span]) => row(a, span, '')).join('');
+    }).join('');
+}
+
+// --- Import d'un Cost Model (.xlsx ou .csv), lu dans le navigateur ---
+async function unzip(buf) {
+  const v = new DataView(buf), u = new Uint8Array(buf), files = new Map(), dec = new TextDecoder();
+  let e = buf.byteLength - 22;
+  while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('zip');
+  let p = v.getUint32(e + 16, true);
+  for (let i = v.getUint16(e + 10, true); i > 0; i--) {
+    const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true);
+    const off = v.getUint32(p + 42, true), name = dec.decode(u.subarray(p + 46, p + 46 + nl));
+    const start = off + 30 + v.getUint16(off + 26, true) + v.getUint16(off + 28, true);
+    files.set(name, {method, data: u.subarray(start, start + size)});
+    p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+  }
+  return async name => {
+    const f = files.get(name); if (!f) return null;
+    if (f.method === 0) return dec.decode(f.data);
+    return new Response(new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  };
+}
+async function readXlsx(buf) {
+  const get = await unzip(buf);
+  const xml = async n => { const t = await get(n); return t && new DOMParser().parseFromString(t, 'application/xml'); };
+  const tags = (node, name) => [...node.getElementsByTagNameNS('*', name)];
+  const text = n => tags(n, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('');
+  const ss = await xml('xl/sharedStrings.xml'), strings = ss ? tags(ss, 'si').map(text) : [];
+  const rels = new Map(tags(await xml('xl/_rels/workbook.xml.rels'), 'Relationship').map(r => [r.getAttribute('Id'), r.getAttribute('Target')]));
+  const out = [];
+  for (const sh of tags(await xml('xl/workbook.xml'), 'sheet')) {
+    const target = rels.get(sh.getAttribute('r:id'));
+    const doc = await xml(target.startsWith('/') ? target.slice(1) : 'xl/' + target);
+    if (!doc) continue;
+    const rows = [];
+    for (const row of tags(doc, 'row')) {
+      const line = [];
+      for (const c of tags(row, 'c')) {
+        const col = [...c.getAttribute('r').replace(/\d/g, '')].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+        const type = c.getAttribute('t'), val = tags(c, 'v')[0]?.textContent ?? '';
+        line[col] = type === 's' ? strings[+val] : type === 'inlineStr' ? text(c) : val;
+      }
+      rows[+row.getAttribute('r') - 1] = Array.from(line, x => x ?? '');
+    }
+    out.push({name: sh.getAttribute('name'), rows: Array.from(rows, r => r ?? [])});
+  }
+  return out;
+}
+function readCsv(str) {
+  const first = str.split('\n')[0], sep = [';', '\t', ','].find(s => first.includes(s)) || ';';
+  const rows = [[]]; let cell = '', quoted = false;
+  for (let i = 0; i < str.length; i++) {
+    const c = str[i];
+    if (quoted) { if (c === '"') { if (str[i + 1] === '"') { cell += '"'; i++; } else quoted = false; } else cell += c; }
+    else if (c === '"' && !cell) quoted = true;
+    else if (c === sep) { rows.at(-1).push(cell); cell = ''; }
+    else if (c === '\n') { rows.at(-1).push(cell); cell = ''; rows.push([]); }
+    else if (c !== '\r') cell += c;
+  }
+  rows.at(-1).push(cell);
+  return [{name: 'CSV', rows}];
+}
+const FIELDS = [
+  ['phase', 'Phase', /phase|lot|étape/i], ['activity', 'Activité *', /activit|tâche|tache|libell|description|prestation/i],
+  ['resource', 'Ressource / profil', /ressource|resource|profil|intervenant/i], ['total', 'Charge totale (j)', /jours|charge|j\/h|\bjh\b|quantit|effort/i],
+  ['start', 'Date de début', /d[ée]but|start/i]
+];
+let book = [];
+const number = x => parseFloat(String(x).replace(/\s/g, '').replace(',', '.'));
+function toDate(x) {
+  const s = String(x).trim(); let m;
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) return valDate(`${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`);
+  if (/^\d{5}(\.\d+)?$/.test(s)) return iso(addDays(new Date(Date.UTC(1899, 11, 30)), Math.floor(+s)));
+  return valDate(s);
+}
+const valDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(parse(s)) && iso(parse(s)) === s ? s : null;
+const sheetRows = () => book[$('#sheet').value].rows;
+const headerIndex = () => Math.max(0, (+$('#head').value || 1) - 1);
+function setupMapping() {
+  const head = sheetRows()[headerIndex()] || [];
+  $('#map').innerHTML = FIELDS.map(([key, label, re]) => {
+    const found = head.findIndex(h => re.test(h));
+    return `<label>${label}<select data-map="${key}"><option value="">— aucune —</option>${head.map((h, i) => `<option value="${i}" ${i === found ? 'selected' : ''}>${esc(h || 'Colonne ' + (i + 1))}</option>`).join('')}</select></label>`;
+  }).join('');
+  $('#preview').innerHTML = sheetRows().slice(headerIndex(), headerIndex() + 6).map(r => '<tr>' + r.map(c => `<td>${esc(c)}</td>`).join('') + '</tr>').join('');
+}
+function buildTasks() {
+  const col = Object.fromEntries([...document.querySelectorAll('[data-map]')].map(s => [s.dataset.map, s.value === '' ? -1 : +s.value]));
+  if (col.activity < 0) return null;
+  const dflt = $('#dstart').value || iso(new Date()), tasks = []; let skipped = 0;
+  for (const r of sheetRows().slice(headerIndex() + 1)) {
+    const get = k => col[k] < 0 ? '' : String(r[col[k]] ?? '').trim();
+    const activity = get('activity'), total = col.total < 0 ? 1 : number(get('total'));
+    if (!activity || !(total > 0)) { if (r.some(c => c !== '')) skipped++; continue; }
+    // journées pleines à 1, plus une ligne à 0,5 s'il reste une demi-journée (arrondi à la demi-journée supérieure)
+    const halves = Math.ceil(total * 2 - 1e-9), full = Math.floor(halves / 2);
+    const base = {phase: get('phase'), activity, resource: get('resource'), progress: 0};
+    let start = toDate(get('start')) || dflt;
+    for (let left = full; left > 0; left -= 366) {
+      const t = {...base, start, days: Math.min(366, left), load: 1}; tasks.push(t);
+      start = shiftWork(workDays(t).at(-1), 1);
+    }
+    if (halves % 2) tasks.push({...base, start: iso(nextWork(parse(start))), days: 1, load: 0.5});
+  }
+  return {tasks, skipped};
+}
+$('#bImport').onclick = () => $('#cost').click();
+$('#cost').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    if (/\.csv$/i.test(f.name)) {
+      const buf = await f.arrayBuffer(); let str;
+      try { str = new TextDecoder('utf-8', {fatal: true}).decode(buf); } catch (x) { str = new TextDecoder('windows-1252').decode(buf); }
+      book = readCsv(str);
+    } else book = await readXlsx(await f.arrayBuffer());
+    if (!book.length) throw new Error('vide');
+  } catch (err) { alert('Fichier illisible : attendu .xlsx ou .csv.'); return; }
+  $('#sheet').innerHTML = book.map((s, i) => `<option value="${i}">${esc(s.name)}</option>`).join('');
+  $('#head').value = 1; $('#dstart').value = iso(nextWork(parse(iso(new Date())))); setupMapping(); $('#imp').showModal();
+};
+$('#sheet').onchange = $('#head').onchange = setupMapping;
+$('#noImp').onclick = () => $('#imp').close();
+$('#doImp').onclick = () => {
+  const res = buildTasks();
+  if (!res) return alert('Choisis la colonne « Activité ».');
+  if (!res.tasks.length) return alert('Aucune ligne exploitable avec ces colonnes.');
+  if ($('#replace').checked) { state.tasks = []; selected.clear(); }
+  for (const t of res.tasks) state.tasks.push({id: state.next++, ...t});
+  $('#imp').close(); commit();
+  alert(`${res.tasks.length} ligne(s) importée(s), ${res.skipped} ignorée(s) (sans activité ou sans charge).`);
 };
 render();
 </script>
