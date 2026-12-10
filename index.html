@@ -29,6 +29,8 @@ td input{border:0;padding:3px;width:100%;background:transparent}
 .over{font-weight:700;text-decoration:underline}
 .legend span{padding:2px 8px;border-radius:4px;border:1px solid var(--line)}
 .mute{color:var(--mute)}
+#mini{margin-bottom:12px}#mini summary{cursor:pointer;font-weight:600;margin-bottom:4px}#mini .scroll{max-height:30vh;border:1px solid var(--line);border-radius:6px}
+#mini .g-row{min-height:16px;font-size:12px}#mini .g-bar{top:4px;height:8px;border-radius:3px}
 #tasks .proj td{background:#e3e9f8;font-weight:700}#tasks .sum td{background:#f1f3f7;font-weight:600}
 .act{display:flex;align-items:center;gap:2px;min-width:300px}.tg{border:0;background:none;padding:0;width:20px;flex:none}
 .act input{font-weight:inherit}
@@ -44,7 +46,7 @@ dialog{border:1px solid var(--line);border-radius:8px;max-width:min(900px,95vw)}
 </head>
 <body>
 <header>
-  <h1>PPR — Project Planning &amp; Resource <small>v0.0.5 · test</small></h1>
+  <h1>PPR — Project Planning &amp; Resource <small>v0.0.6 · test</small></h1>
   <button class="pri" id="bImport">Importer un Cost Model</button>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
   <button id="bJson">Sauvegarder (JSON)</button>
@@ -55,11 +57,12 @@ dialog{border:1px solid var(--line);border-radius:8px;max-width:min(900px,95vw)}
 
 <nav>
   <button data-view="table" aria-selected="true">Tableur</button>
-  <button data-view="macro" aria-selected="false">Macro-planning</button>
+  <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
   <button data-view="rcs" aria-selected="false">RCS</button>
 </nav>
 
 <section class="view" id="v-table">
+  <details open id="mini"><summary>Aperçu Gantt</summary><div class="scroll"><div id="gantt"></div></div></details>
   <h2>Tâches et affectations</h2>
   <div class="bar">
     <button class="pri" id="bAdd">+ Ligne</button>
@@ -80,8 +83,8 @@ dialog{border:1px solid var(--line);border-radius:8px;max-width:min(900px,95vw)}
 </section>
 
 <section class="view" id="v-macro" hidden>
-  <h2>Vue Macro-planning</h2>
-  <div class="scroll"><div id="gantt"></div></div>
+  <h2>Vue Macro-planning — en attente</h2>
+  <p class="mute">Elle reprendra exactement le Gantt de l'application Macro Planning.</p>
 </section>
 
 <section class="view" id="v-rcs" hidden>
@@ -436,7 +439,7 @@ document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
   document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + b.dataset.view);
 });
 
-// --- Vue macro-planning : même hiérarchie que le tableur ---
+// --- Aperçu Gantt au-dessus du tableur : même hiérarchie ---
 function renderGantt() {
   const box = $('#gantt'), list = state.tasks;
   if (!list.length) { box.textContent = 'Aucune tâche.'; return; }
