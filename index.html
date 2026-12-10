@@ -82,6 +82,11 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .linking .g-handle{visibility:hidden}.linking .g-links{z-index:3}.linking .g-links .hit{pointer-events:none}
 .g-bar{cursor:grab;touch-action:none}
 .g-track .g-bar{z-index:3}
+.g-track .g-bar.g-ms{width:11px;min-width:0;height:11px;top:calc(50% - 5.5px);margin-left:-5.5px;border-radius:1px;transform:rotate(45deg);background:var(--phase,#374151)}
+.g-row.ms .g-handle.s{margin-left:-19px}.g-row.ms .g-handle.e{margin-left:9px}.g-row.ms .g-date{padding-left:24px!important}
+.ms-mark{color:var(--phase);font-size:10px;text-align:center}
+.g-row:not(.g-phase):not(.ms) .g-bar{top:calc(50% - 7px);height:14px}
+.g-n{position:absolute;inset:0;overflow:hidden;text-align:center;line-height:14px;font-size:9px;font-weight:700;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.5);white-space:nowrap;pointer-events:none}
 .g-grip{position:absolute;top:0;bottom:0;width:30%;max-width:7px;cursor:ew-resize}
 .g-grip.l{left:0}.g-grip.r{right:0}
 .g-handle{position:absolute;z-index:3;top:calc(50% - 5px);width:10px;height:10px;box-sizing:border-box;border-radius:50%;border:2px solid var(--accent);background:#fff;opacity:0;cursor:crosshair;touch-action:none}
@@ -99,7 +104,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .g-date.before{display:none;padding:0 16px 0 0}#split[data-pos=top] .g-date.before{display:block}
 #tasks th{transform:translateY(var(--sy))}#tasks td select{min-width:52px}
 #tasks th,#tasks td{padding:4px 6px}#tasks th{height:36px}#tasks tr{height:33px}
-#gantt{min-width:380px;font-size:10.5px}#split[data-pos=top] #gantt{min-width:760px}
+#gantt{min-width:max(380px,var(--w,0px));font-size:10.5px}#split[data-pos=top] #gantt{min-width:max(760px,var(--w,0px))}
 .g-row{display:flex;box-sizing:border-box;height:33px;border-bottom:1px solid #eee}
 .g-track{flex:1;position:relative;overflow:hidden}
 .g-bar{position:absolute;top:calc(50% - 6px);height:12px;min-width:3px;border-radius:4px;background:linear-gradient(rgba(255,255,255,.35),rgba(0,0,0,.18)),var(--phase,#374151);box-shadow:0 1px 2px rgba(0,0,0,.3)}
@@ -129,7 +134,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.21 · test</span>
+  <span class="brand-ver">v0.0.22 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -162,7 +167,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <div id="right"><div id="gantt"></div></div>
   </div>
   <div class="lk-legend" aria-label="Couleurs des liaisons"><span class="lk-FD">FD : fin → début</span><span class="lk-DD">DD : début → début</span><span class="lk-FF">FF : fin → fin</span></div>
-  <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond du début ou de la fin d'une barre vers le début ou la fin d'une autre. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée dans le nom d'une tâche ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
+  <p class="mute">Une tâche de 0 j est un jalon. Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond du début ou de la fin d'une barre vers le début ou la fin d'une autre. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée dans le nom d'une tâche ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
 </section>
 
 <section class="view" id="v-macro" hidden>
@@ -281,7 +286,7 @@ function valid(s) {
   return s && typeof s.project === 'string' && Array.isArray(s.tasks) && Array.isArray(s.versions) && Array.isArray(s.returns) && Number.isInteger(s.next)
     && [s.tasks, ...s.versions.map(v => v && v.tasks)].every(list => Array.isArray(list) && list.every(t =>
       t && Number.isInteger(t.id) && Number.isInteger(t.level) && t.level >= 1 && /^\d{4}-\d{2}-\d{2}$/.test(t.start) && !isNaN(parse(t.start))
-      && Number.isInteger(t.days) && t.days >= 1 && t.days <= 366 && (t.load === 0.5 || t.load === 1)
+      && Number.isInteger(t.days) && t.days >= 1 && t.days <= 366 && (t.load === 0.5 || t.load === 1) && (t.ms === undefined || (t.ms === true && t.days === 1))
       && (t.delay === undefined || (Number.isInteger(t.delay) && t.delay >= 0 && t.delay <= 2000))
       && (t.preds === undefined || (Array.isArray(t.preds) && t.preds.every(l => l && Number.isInteger(l.id) && TYPES.includes(l.type) && Number.isInteger(l.lag) && Math.abs(l.lag) <= 999)))));
 }
@@ -303,7 +308,7 @@ function save() {
 function cells(tasks) {
   const m = new Map();
   for (const t of leaves(tasks)) {
-    if (!String(t.resource).trim()) continue;
+    if (t.ms || !String(t.resource).trim()) continue; // un jalon ne charge personne
     for (const d of workDays(t)) {
       const k = t.resource + '|' + d, c = m.get(k) || {v:0, a:[]};
       c.v += t.load; c.a.push(t.activity); m.set(k, c);
@@ -353,7 +358,7 @@ function schedule(list) {
       from.forEach(compute);
       const days = from.map(k => workDays(list[k]));
       const ps = days.map(d => d[0]).sort()[0], pe = days.map(d => d.at(-1)).sort().at(-1);
-      let c = l.type === 'DD' ? shiftWork(ps, l.lag) : l.type === 'FD' ? shiftWork(pe, 1 + l.lag)
+      let c = l.type === 'DD' ? shiftWork(ps, l.lag) : l.type === 'FD' ? shiftWork(pe, (t.ms ? 0 : 1) + l.lag)
         : shiftWork(shiftWork(pe, l.lag), 1 - t.days);
       if (!min || c > min) min = c;
     }
@@ -397,8 +402,10 @@ function summary(list, i) {
   const start = kids.map(k => k.d[0]).sort()[0], end = kids.map(k => k.d.at(-1)).sort().at(-1);
   let days = 0;
   for (let d = parse(start); d <= parse(end); d = addDays(d, 1)) if (!isOff(d)) days++;
-  const weight = kids.reduce((n, k) => n + k.t.days * k.t.load, 0);
-  return {start, end, days, load: weight, progress: Math.round(kids.reduce((n, k) => n + k.t.progress * k.t.days * k.t.load, 0) / weight)};
+  const tasks = kids.filter(k => !k.t.ms), weight = tasks.reduce((n, k) => n + k.t.days * k.t.load, 0);
+  if (!tasks.length && start === end) days = 0; // une branche faite de jalons d'un même jour
+  const progress = weight ? tasks.reduce((n, k) => n + k.t.progress * k.t.days * k.t.load, 0) / weight : kids.reduce((n, k) => n + k.t.progress, 0) / kids.length;
+  return {start, end, days, load: weight, progress: Math.round(progress)};
 }
 // lignes visibles : les branches réduites sont sautées
 function visible() {
@@ -432,7 +439,7 @@ function renderTasks() {
     visible().map(({t, i, sum}) => {
       const name = `<div class="act" style="padding-left:${t.level * 16}px">${sum
         ? `<button class="tg" data-tg="${t.id}" aria-expanded="${!t.collapsed}" title="${t.collapsed ? 'Développer' : 'Réduire'}">${t.collapsed ? '▸' : '▾'}</button>`
-        : '<span class="tg"></span>'}${field(t, 'activity', 'text')}</div>`;
+        : t.ms ? '<span class="tg ms-mark" title="Jalon">◆</span>' : '<span class="tg"></span>'}${field(t, 'activity', 'text')}</div>`;
       const head = `<td><input type="checkbox" data-sel="${t.id}" ${selected.has(t.id) ? 'checked' : ''}></td><td>${wbs[i]}</td><td>${name}</td>`;
       const preds = (t.preds || []).map(l => linkText(wbs[state.tasks.findIndex(x => x.id === l.id)], l)).join(', ');
       const succs = state.tasks.flatMap((x, k) => (x.preds || []).filter(l => l.id === t.id).map(l => linkText(wbs[k], l))).join(', ');
@@ -442,10 +449,10 @@ function renderTasks() {
         const x = summary(state.tasks, i);
         return `<tr class="sum" data-row="${t.id}" style="--phase:${color[i]}">${head}<td></td><td>${x.start}</td><td>${x.days}</td><td>${x.end}</td>${links}<td>${num(x.load)} j</td><td>${x.progress}</td></tr>`;
       }
-      return `<tr data-row="${t.id}" style="--phase:${color[i]}">${head}<td>${field(t,'resource','text')}</td>
-      <td>${field(t,'start','date')}</td><td>${field(t,'days','number','min="1" max="366"')}</td>
+      return `<tr class="${t.ms ? 'ms' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td>${field(t,'resource','text')}</td>
+      <td>${field(t,'start','date')}</td><td>${field(t.ms ? {...t, days: 0} : t,'days','number','min="0" max="366" title="0 = jalon"')}</td>
       <td>${workDays(t).at(-1)}</td>${links}
-      <td><select data-id="${t.id}" data-f="load"><option value="1" ${t.load === 1 ? 'selected' : ''}>1</option><option value="0.5" ${t.load === 0.5 ? 'selected' : ''}>0,5</option></select></td>
+      <td>${t.ms ? '—' : `<select data-id="${t.id}" data-f="load"><option value="1" ${t.load === 1 ? 'selected' : ''}>1</option><option value="0.5" ${t.load === 0.5 ? 'selected' : ''}>0,5</option></select>`}</td>
       <td>${field(t,'progress','number','min="0" max="100"')}</td></tr>`;
     }).join('');
   rendering = false;
@@ -520,7 +527,12 @@ function applyField(el) {
   if (el.id === 'project') { state.project = el.value; return; }
   const t = state.tasks.find(t => t.id === +el.dataset.id), f = el.dataset.f;
   if (!t) return;
-  if (f === 'days') t.days = Math.min(366, Math.max(1, Math.round(+el.value) || 1));
+  if (f === 'days') {
+    const n = Math.round(+el.value);
+    if (el.value === '' || isNaN(n)) return;
+    if (n <= 0) t.ms = true; else delete t.ms; // durée 0 = jalon
+    t.days = Math.min(366, Math.max(1, n));
+  }
   else if (f === 'progress') t.progress = Math.min(100, Math.max(0, +el.value || 0));
   else if (f === 'load') t.load = +el.value;
   else if (f === 'start') { if (el.value) setStart(t, el.value); }
@@ -697,6 +709,7 @@ document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     } else {
       if (act === 'back' || act === 'fwd') shiftTasks(ids, act === 'back' ? -n : n);
       for (const t of leaves(list).filter(t => ids.has(t.id))) {
+        if (t.ms) continue;
         if (act === 'shorter') t.days = Math.max(1, t.days - n);
         if (act === 'longer') t.days = Math.min(366, t.days + n);
       }
@@ -733,7 +746,7 @@ $('#bCsv').onclick = () => {
   const y = years(state.tasks);
   for (let d = new Date(Date.UTC(y[0], 0, 1)); d.getUTCFullYear() <= y.at(-1); d = addDays(d, 1)) days.push(iso(d));
   const q = s => { s = String(s); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
-  const names = [...new Set(state.tasks.map(t => t.resource).filter(r => String(r).trim()))].sort();
+  const names = [...new Set(state.tasks.filter(t => !t.ms).map(t => t.resource).filter(r => String(r).trim()))].sort();
   const rows = [['Ressource', ...days.map(d => d.split('-').reverse().join('/'))].join(';'),
     ...names.map(r => [q(r), ...days.map(d => { const c = now.get(r + '|' + d); return c ? String(c.v).replace('.', ',') : ''; })].join(';'))];
   download(`RCS_${iso(new Date())}.csv`, '﻿' + rows.join('\r\n'), 'text/csv;charset=utf-8');
@@ -759,23 +772,25 @@ function renderGantt() {
   if (!list.length) { box.textContent = 'Aucune tâche.'; return; }
   const all = summary([{level:0}, ...list], 0);
   const min = parse(all.start), max = parse(all.end);
-  const begin = addDays(min, -4);
-  const from = new Date(Date.UTC(begin.getUTCFullYear(), begin.getUTCMonth(), 1));
-  const end = addDays(max, 14); // marge pour allonger ou décaler à la souris
-  const to = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 1));
+  const begin = addDays(min, -4), from = addDays(begin, -((begin.getUTCDay() + 6) % 7)); // un lundi
+  const to = new Date(Math.max(+addDays(max, 12), +addDays(from, 28))); // marge pour allonger ou décaler à la souris
+  const days = (to - from) / 864e5;
+  box.style.setProperty('--w', days * 10 + 'px'); // 10 px par jour au moins : le Gantt défile si besoin
   span = {from, to};
   const pct = d => (d - from) / (to - from) * 100;
   let axis = '';
-  for (let d = from; d < to; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)))
-    axis += `<span class="g-month" style="left:${pct(d)}%">${d.toLocaleDateString('fr-FR', {month:'short', year:'2-digit', timeZone:'UTC'})}</span>`;
+  const nextMonth = d => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+  for (let d = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), 1)); d < to; d = nextMonth(d))
+    if (nextMonth(d) - from >= 6 * 864e5) axis += `<span class="g-month" style="left:${Math.max(0, pct(d))}%">${d.toLocaleDateString('fr-FR', {month:'short', year:'2-digit', timeZone:'UTC'})}</span>`;
   // numéros de semaine ISO, tant que le projet reste assez court pour les lire
   if ((to - from) / 864e5 <= 200) for (let d = addDays(from, (8 - from.getUTCDay()) % 7); d < to; d = addDays(d, 7)) {
     const th = addDays(d, 3), week = Math.floor((th - Date.UTC(th.getUTCFullYear(), 0, 1)) / 6048e5) + 1;
     axis += `<span class="g-week" style="left:${pct(d)}%">S${week}</span>`;
   }
-  const row = (label, s, e, cls, color, zones = '', id = '') => {
-    const left = pct(parse(s)), width = pct(addDays(parse(e), 1)) - left;
-    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:${color}"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar" title="${esc(label)} : ${s} → ${e}" style="left:${left}%;width:${width}%">${id && cls !== 'g-phase' ? '<i class="g-grip l"></i><i class="g-grip r"></i>' : ''}</div>${id ? `<i class="g-handle s" style="left:${left}%" title="Relier depuis le début"></i><i class="g-handle e" style="left:${left + width}%" title="Relier depuis la fin"></i>` : ''}${left + width < 80 ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>` : `<span class="g-date before" style="right:${100 - left}%">${esc(label)}</span>`}</div></div>`;
+  const row = (label, s, e, cls, color, zones = '', id = '', n = 0) => {
+    const ms = cls === 'ms', left = ms ? pct(addDays(parse(s), 1)) : pct(parse(s)), width = ms ? 0 : pct(addDays(parse(e), 1)) - left;
+    if (ms) label += ` · ${frDay(s).slice(0, 5)}`;
+    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:${color}"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar${ms ? ' g-ms' : ''}" title="${esc(label)}${ms ? '' : ` : ${s} → ${e}`}" style="left:${left}%${ms ? '' : `;width:${width}%`}">${id && !cls ? `<span class="g-n">${n}j</span><i class="g-grip l"></i><i class="g-grip r"></i>` : ''}</div>${id ? `<i class="g-handle s" style="left:${left}%" title="Relier depuis le début"></i><i class="g-handle e" style="left:${left + width}%" title="Relier depuis la fin"></i>` : ''}${left + width < 80 ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>` : `<span class="g-date before" style="right:${100 - left}%">${esc(label)}</span>`}</div></div>`;
   };
   const wbs = numbering(list), color = phaseColors(list), parents = [];
   box.innerHTML = `<div class="g-row g-axis"><div class="g-name">Tâche</div><div class="g-track">${axis}</div></div>` +
@@ -790,7 +805,7 @@ function renderGantt() {
         return `<div class="g-zone${next <= z.level ? ' last' : ''}" style="left:${left}%;width:${width}%;color:${color[i]}"></div>`;
       }).join('');
       if (sum && !t.collapsed) parents.push({level: t.level, s: d[0], e: d.at(-1)});
-      return row(`${wbs[i]} ${t.activity}`, d[0], d.at(-1), sum ? 'g-phase' : '', color[i], zones, t.id);
+      return row(`${wbs[i]} ${t.activity}`, d[0], d.at(-1), sum ? 'g-phase' : t.ms ? 'ms' : '', color[i], zones, t.id, t.days);
     }).join('');
   align();
 }
@@ -812,7 +827,7 @@ function barBox(id) {
     const bar = $(`#gantt .g-row[data-id="${list[a].id}"] .g-bar`);
     if (!bar) continue;
     const r = bar.getBoundingClientRect(), o = $('#gantt').getBoundingClientRect();
-    return r.width ? {id: list[a].id, l: r.left - o.left, r: r.right - o.left, y: r.top - o.top + r.height / 2} : null;
+    return r.width ? {id: list[a].id, ms: bar.classList.contains('g-ms'), l: r.left - o.left, r: r.right - o.left, y: r.top - o.top + r.height / 2} : null;
   }
   return null;
 }
@@ -831,7 +846,9 @@ function drawLinks() {
     const fromEnd = l.type[0] === 'F', toStart = l.type[1] === 'D';
     const x1 = fromEnd ? a.r : a.l, x2 = toStart ? b.l : b.r, out = x1 + (fromEnd ? 8 : -8), into = x2 + (toStart ? -8 : 8);
     const mid = a.y + (b.y > a.y ? 1 : -1) * Math.abs(b.y - a.y) / 2;
-    const d = l.type === 'FD' && into >= out ? `M${x1} ${a.y}H${into}V${b.y}H${x2}` : `M${x1} ${a.y}H${out}V${mid}H${into}V${b.y}H${x2}`;
+    const ca = (a.l + a.r) / 2, cb = (b.l + b.r) / 2, down = b.y > a.y ? 1 : -1;
+    const d = l.type === 'FD' && b.ms && cb >= x1 - 2 ? `M${x1} ${a.y}H${cb}V${b.y - down * 8}`
+      : l.type === 'FD' && into >= out ? `M${x1} ${a.y}H${into}V${b.y}H${x2}` : `M${x1} ${a.y}H${out}V${mid}H${into}V${b.y}H${x2}`;
     const hit = SVG('path', {d, class: 'hit', 'data-from': l.id, 'data-to': t.id});
     const title = SVG('title', {}); title.textContent = `${l.type}${l.lag ? (l.lag > 0 ? ' +' : ' ') + l.lag + ' j' : ''} — cliquer pour supprimer`;
     hit.append(title);
@@ -901,15 +918,18 @@ function dragBar(e, id, mode) {
   const [hs, he] = bar.parentElement.querySelectorAll('.g-handle'), style = bar.getAttribute('style'), at = [hs.style.left, he.style.left];
   const tip = document.createElement('div'); tip.className = 'g-tip';
   let p = null;
+  const t0 = state.tasks[i];
   const put = (s, end) => {
-    const left = (parse(s) - span.from) / 864e5 / total * 100, width = (addDays(parse(end), 1) - parse(s)) / 864e5 / total * 100;
-    bar.style.left = left + '%'; bar.style.width = width + '%'; hs.style.left = left + '%'; he.style.left = left + width + '%'; drawLinks();
+    const ms = bar.classList.contains('g-ms'), left = (addDays(parse(s), ms ? 1 : 0) - span.from) / 864e5 / total * 100;
+    const width = ms ? 0 : (addDays(parse(end), 1) - parse(s)) / 864e5 / total * 100;
+    bar.style.left = left + '%'; if (!ms) bar.style.width = width + '%';
+    const n = bar.querySelector('.g-n'); if (n) n.textContent = (p?.days ?? t0.days) + 'j'; hs.style.left = left + '%'; he.style.left = left + width + '%'; drawLinks();
   };
   follow(ev => {
     if (!p && Math.abs(ev.clientX - x0) < 4) return; // un simple clic ne change rien
     p = proposal(i, mode, Math.round((ev.clientX - x0) / px));
     put(p.start, p.end);
-    tip.textContent = `${frDay(p.start)} → ${frDay(p.end)}${p.days ? ` · ${p.days} j` : ''}`;
+    tip.textContent = bar.classList.contains('g-ms') ? frDay(p.start) : `${frDay(p.start)} → ${frDay(p.end)}${p.days ? ` · ${p.days} j` : ''}`;
     tip.style.left = ev.clientX + 12 + 'px'; tip.style.top = ev.clientY + 14 + 'px';
     document.body.append(tip);
   }, ev => {
