@@ -131,7 +131,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.19 · test</span>
+  <span class="brand-ver">v0.0.20 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -164,7 +164,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <div id="right"><div id="gantt"></div></div>
   </div>
   <div class="lk-legend" aria-label="Couleurs des liaisons"><span class="lk-FD">FD : fin → début</span><span class="lk-DD">DD : début → début</span><span class="lk-FF">FF : fin → fin</span></div>
-  <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond du début ou de la fin d'une barre vers le début ou la fin d'une autre. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
+  <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond du début ou de la fin d'une barre vers le début ou la fin d'une autre. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée dans le nom d'une tâche ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
 </section>
 
 <section class="view" id="v-macro" hidden>
@@ -654,18 +654,18 @@ function indent(ids, step) {
     i = end - 1;
   }
 }
-// Entrée : nouvelle ligne juste en dessous, au même niveau (première sous-tâche sous une tâche mère ouverte)
+// Entrée dans le nom d'une tâche (et nulle part ailleurs) : nouvelle ligne juste en dessous, au même niveau (première sous-tâche sous une tâche mère ouverte)
 $('#tasks').addEventListener('keydown', e => {
   const el = e.target;
-  if (e.key !== 'Enter' || e.isComposing || el.tagName !== 'INPUT' || el.type === 'checkbox') return;
+  if (e.key !== 'Enter' || e.isComposing || el.dataset.f !== 'activity') return; // les autres champs valident seulement leur saisie
   e.preventDefault();
   applyField(el);
-  const list = state.tasks, i = el.id === 'project' ? -1 : list.findIndex(t => t.id === +el.dataset.id || t.id === +el.closest('[data-row]').dataset.row);
+  const list = state.tasks, i = list.findIndex(t => t.id === +el.dataset.id);
   const cur = list[i], open = cur && isSum(list, i) && !cur.collapsed;
-  const level = cur ? cur.level + (open ? 1 : 0) : 1;
-  const at = !cur ? 0 : open ? i + 1 : branchEnd(list, i);
+  const level = cur.level + (open ? 1 : 0);
+  const at = open ? i + 1 : branchEnd(list, i);
   const id = state.next++;
-  const start = cur ? (isSum(list, i) ? summary(list, i).start : cur.start) : iso(nextWork(parse(iso(new Date()))));
+  const start = isSum(list, i) ? summary(list, i).start : cur.start;
   list.splice(at, 0, {id, level, activity:'Nouvelle tâche', resource:'', start, days:1, load:1, progress:0});
   commit();
   focusNew(id);
