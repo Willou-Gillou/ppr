@@ -115,7 +115,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.14 · test</span>
+  <span class="brand-ver">v0.0.15 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -147,7 +147,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
       <button id="bAddEnd" class="add-end">＋ Ajouter une ligne</button></div>
     <div id="right"><div id="gantt"></div></div>
   </div>
-  <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou glisse d'une barre à une autre dans le Gantt. Entrée ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
+  <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou glisse d'une barre à une autre dans le Gantt. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
 </section>
 
 <section class="view" id="v-macro" hidden>
@@ -268,7 +268,14 @@ function valid(s) {
 }
 let state = demo(), month = iso(new Date()).slice(0, 7);
 try { const s = migrate(JSON.parse(localStorage.getItem(KEY))); if (valid(s)) state = s; } catch (e) {}
+// historique : les états précédents de la session ; réduire ou développer n'en crée pas
+const undoStack = [], redoStack = [];
+const snapshot = () => JSON.stringify(state, (k, v) => k === 'collapsed' ? undefined : v);
+let last = null;
 function save() {
+  const now = snapshot();
+  if (last !== null && now !== last) { undoStack.push(last); if (undoStack.length > 100) undoStack.shift(); redoStack.length = 0; }
+  last = now;
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch (e) { alert('Sauvegarde locale impossible : pense à exporter en JSON.'); }
 }
@@ -463,6 +470,31 @@ function commit() {
   save(); render();
   if (removed) alert(`${removed} lien(s) impossible(s) (boucle, ou entre une tâche mère et sa fille) : retiré(s).`);
 }
+
+// annuler (-1) ou rétablir (+1)
+function travel(dir) {
+  const from = dir < 0 ? undoStack : redoStack, to = dir < 0 ? redoStack : undoStack;
+  if (!from.length) return;
+  const closed = new Set(state.tasks.filter(t => t.collapsed).map(t => t.id));
+  const focus = document.activeElement?.closest('#tasks') ? {...document.activeElement.dataset} : null;
+  to.push(last);
+  state = JSON.parse(from.pop());
+  state.tasks.forEach(t => { if (closed.has(t.id)) t.collapsed = true; });
+  for (const id of selected) if (!state.tasks.some(t => t.id === id)) selected.delete(id);
+  fresh = null; last = null; schedule(state.tasks); save(); render();
+  if (focus?.f) $(`#tasks [data-id="${focus.id}"][data-f="${focus.f}"]`)?.focus();
+}
+document.addEventListener('keydown', e => {
+  const key = e.key.toLowerCase();
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || (key !== 'z' && key !== 'y') || $('#imp').open) return;
+  const el = e.target;
+  // pendant la saisie, Ctrl+Z reste celui du champ ; hors du projet, les champs de la barre gardent le leur
+  if (el.matches('input:not([type=checkbox]):not([type=file]), textarea')) {
+    if (el.id === 'project' ? el.value !== state.project : !el.closest('#tasks') || el.value !== el.defaultValue) return;
+  }
+  e.preventDefault();
+  travel(key === 'y' || e.shiftKey ? 1 : -1);
+});
 
 // reporte la saisie d'un champ dans les données
 function applyField(el) {
@@ -919,6 +951,7 @@ $('#doImp').onclick = () => {
 let ganttPos; try { ganttPos = localStorage.getItem(GANTT_KEY); } catch (e) {}
 setGantt(ganttPos);
 schedule(state.tasks);
+last = snapshot();
 render();
 </script>
 </body>
