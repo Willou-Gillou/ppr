@@ -107,7 +107,10 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 #tasks .proj td{height:28px}
 #tasks tr:not(.proj) td:is(:nth-child(6),:nth-child(10),:nth-child(11)),#tasks tr:not(.proj) td:is(:nth-child(6),:nth-child(10),:nth-child(11)) input{text-align:center}
 #tasks input[type=number]{appearance:textfield;-moz-appearance:textfield}#tasks input[type=number]::-webkit-inner-spin-button{display:none}
-#tasks input[type=date]::-webkit-datetime-edit,#tasks input[type=date]::-webkit-datetime-edit-fields-wrapper{padding:0}
+.dt{display:flex;align-items:center;position:relative}
+#tasks td:has(>.dt){padding:0}#tasks td .dt input[data-f=start]{width:90px;flex:1}
+.cal{flex:none;border:0;background:none;padding:0 5px;color:var(--mute);line-height:0}.cal svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
+#tasks td input.pick{position:absolute;right:0;bottom:0;width:1px;height:1px;padding:0;opacity:0;pointer-events:none}
 .g-grip{position:absolute;top:0;bottom:0;width:30%;max-width:7px;cursor:ew-resize}
 .g-grip.l{left:0}.g-grip.r{right:0}
 .g-handle{position:absolute;z-index:3;top:calc(50% - 5px);width:10px;height:10px;box-sizing:border-box;border-radius:50%;border:2px solid var(--accent);background:#fff;opacity:0;cursor:crosshair;touch-action:none}
@@ -155,7 +158,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.27 · test</span>
+  <span class="brand-ver">v0.0.28 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -459,7 +462,7 @@ function renderTasks() {
         return `<tr class="sum${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td></td><td>${frDay(x.start)}</td><td>${x.days}</td><td>${frDay(x.end)}</td>${links}<td>${num(x.load)}</td><td>${x.progress}</td></tr>`;
       }
       return `<tr class="${t.ms ? 'ms' : ''}${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td>${field(t,'resource','text')}</td>
-      <td>${field(t,'start','date')}</td><td>${field(t.ms ? {...t, days: 0} : t,'days','number','min="0" max="366" title="0 = jalon"')}</td>
+      <td><div class="dt"><input data-id="${t.id}" data-f="start" value="${frDay(t.start)}" inputmode="numeric" placeholder="JJ/MM/AAAA" aria-label="Début"><button class="cal" data-cal="${t.id}" tabindex="-1" title="Choisir dans le calendrier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4"/></svg></button><input type="date" class="pick" data-pick="${t.id}" value="${t.start}" tabindex="-1" aria-hidden="true"></div></td><td>${field(t.ms ? {...t, days: 0} : t,'days','number','min="0" max="366" title="0 = jalon"')}</td>
       <td>${frDay(workDays(t).at(-1))}</td>${links}
       <td>${t.ms ? '—' : `<input class="ld" data-id="${t.id}" data-f="load" inputmode="decimal" value="${num(t.days * t.load)}" aria-label="Charge en jours">`}</td>
       <td>${field(t,'progress','number','min="0" max="100"')}</td></tr>`;
@@ -531,6 +534,18 @@ document.addEventListener('keydown', e => {
   travel(key === 'y' || e.shiftKey ? 1 : -1);
 });
 
+// « 5/1 », « 05/01/2027 » ou « 05012027 » → AAAA-MM-JJ ; null si ce n'est pas une date. Sans année : celle d'avant
+function frToIso(text, year) {
+  const x = text.trim();
+  let m = x.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) m = [x, m[3], m[2], m[1]];
+  else m = x.match(/^(\d{2})(\d{2})(\d{4})$/) || x.match(/^(\d{1,2})[\/. -](\d{1,2})(?:[\/. -](\d{4}|\d{2}))?$/);
+  if (!m) return null;
+  const y = !m[3] ? year : m[3].length === 2 ? '20' + m[3] : m[3];
+  const date = `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`, d = parse(date);
+  return !isNaN(d) && iso(d) === date && +y >= 1900 && +y <= 2200 ? date : null;
+}
+
 // reporte la saisie d'un champ dans les données
 function applyField(el) {
   if (el.id === 'project') { state.project = el.value; return; }
@@ -550,7 +565,10 @@ function applyField(el) {
       t.load = Math.min(v, t.days) / t.days; // réparti également sur les jours de la tâche
     }
   }
-  else if (f === 'start') { if (el.value) setStart(t, el.value); }
+  else if (f === 'start') {
+    const date = frToIso(el.value, t.start.slice(0, 4));
+    if (date) setStart(t, date); else if (el.value.trim()) alert('Date non reconnue. Format attendu : JJ/MM/AAAA.');
+  }
   else if (f === 'preds' || f === 'succs') {
     const wbs = numbering(state.tasks), links = parseLinks(el.value, wbs);
     if (!links) return alert('Lien non reconnu. Exemples : 1.2  ou  1.2, 2.1DD+3j (types FD, DD, FF).');
@@ -568,6 +586,11 @@ function applyField(el) {
 $('#tasks').addEventListener('change', e => {
   const el = e.target;
   if (rendering) return;
+  if (el.dataset.pick) {
+    const t = state.tasks.find(t => t.id === +el.dataset.pick);
+    if (t && el.value) { setStart(t, el.value); commit(); }
+    return;
+  }
   if (el.dataset.sel) { const id = +el.dataset.sel; el.checked ? selected.add(id) : selected.delete(id); anchor = id; return paintSelection(); }
   if (el.dataset.f === 'preds' || el.dataset.f === 'succs') return attempt(() => applyField(el));
   applyField(el);
@@ -615,6 +638,12 @@ function fold(i, closed) {
   if (closed) state.tasks.slice(i + 1, branchEnd(state.tasks, i)).forEach(x => selected.delete(x.id));
 }
 $('#tasks').addEventListener('click', e => {
+  const cal = e.target.closest('[data-cal]');
+  if (cal) {
+    const pick = cal.nextElementSibling;
+    try { pick.showPicker(); } catch { pick.focus(); pick.click(); }
+    return;
+  }
   const id = +e.target.dataset.tg; if (!id) return;
   const i = state.tasks.findIndex(t => t.id === id);
   fold(i, !state.tasks[i].collapsed); commit();
@@ -850,7 +879,7 @@ function renderGantt() {
   const row = (label, s, e, cls, color, zones = '', id = '', n = 0) => {
     const ms = cls === 'ms', left = ms ? pct(addDays(parse(s), 1)) : pct(parse(s)), width = ms ? 0 : pct(addDays(parse(e), 1)) - left;
     if (ms) label += ` · ${frDay(s).slice(0, 5)}`;
-    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:${color}"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar${ms ? ' g-ms' : ''}" title="${esc(label)}${ms ? '' : ` : ${s} → ${e}`}" style="left:${left}%${ms ? '' : `;width:${width}%`}">${id && !cls ? `<span class="g-n">${n}j</span><i class="g-grip l"></i><i class="g-grip r"></i>` : ''}</div>${id ? `<i class="g-handle s" style="left:${left}%" title="Relier depuis le début"></i><i class="g-handle e" style="left:${left + width}%" title="Relier depuis la fin"></i>` : ''}${left + width < 80 ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>` : `<span class="g-date before" style="right:${100 - left}%">${esc(label)}</span>`}</div></div>`;
+    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:${color}"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar${ms ? ' g-ms' : ''}" title="${esc(label)}${ms ? '' : ` : ${frDay(s)} → ${frDay(e)}`}" style="left:${left}%${ms ? '' : `;width:${width}%`}">${id && !cls ? `<span class="g-n">${n}j</span><i class="g-grip l"></i><i class="g-grip r"></i>` : ''}</div>${id ? `<i class="g-handle s" style="left:${left}%" title="Relier depuis le début"></i><i class="g-handle e" style="left:${left + width}%" title="Relier depuis la fin"></i>` : ''}${left + width < 80 ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>` : `<span class="g-date before" style="right:${100 - left}%">${esc(label)}</span>`}</div></div>`;
   };
   const wbs = numbering(list), color = phaseColors(list), parents = [];
   box.innerHTML = `<div class="g-row g-axis"><div class="g-name">Tâche</div><div class="g-track">${axis}</div></div>` +
