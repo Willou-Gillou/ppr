@@ -88,7 +88,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.9 · test</span>
+  <span class="brand-ver">v0.0.10 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -114,7 +114,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
   </div>
   <div class="scroll" id="tscroll"><table id="tasks"></table>
     <button id="bAddEnd" class="add-end">＋ Ajouter une ligne</button></div>
-  <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Entrée ajoute une ligne. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
+  <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Entrée ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
 </section>
 
 <section class="view" id="v-macro" hidden>
@@ -375,15 +375,36 @@ $('#tasks').addEventListener('click', e => {
 $('#bFold').onclick = () => { state.tasks.forEach((t, i) => { if (isSum(state.tasks, i)) fold(i, true); }); commit(); };
 $('#bUnfold').onclick = () => { state.tasks.forEach(t => t.collapsed = false); commit(); };
 
+// ligne tout juste ajoutée : Échap la retire tant qu'on n'est pas passé à une autre
+let fresh = null;
+function focusNew(id) {
+  fresh = id;
+  const input = $(`[data-id="${id}"][data-f="activity"]`);
+  input?.focus(); input?.select();
+}
+document.addEventListener('focusin', e => {
+  if (fresh !== null && +e.target.closest('[data-row]')?.dataset.row !== fresh) fresh = null;
+});
+$('#tasks').addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || fresh === null || +e.target.closest('[data-row]')?.dataset.row !== fresh) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const i = state.tasks.findIndex(t => t.id === fresh);
+  const before = visible().filter(v => v.i < i).at(-1);
+  selected.delete(fresh); state.tasks.splice(i, 1); fresh = null; commit();
+  if (before) $(`[data-id="${before.t.id}"][data-f="activity"]`)?.focus();
+});
+
 // la nouvelle ligne se place après la dernière ligne cochée (et sa branche), sinon à la fin
 $('#bAdd').onclick = () => {
   const list = state.tasks;
   let i = list.length - 1;
   while (i >= 0 && !selected.has(list[i].id)) i--;
   const level = i >= 0 ? list[i].level : 1;
+  const id = state.next++;
   list.splice(i >= 0 ? branchEnd(list, i) : list.length, 0,
-    {id: state.next++, level, activity:'Nouvelle tâche', resource:'', start: iso(nextWork(parse(iso(new Date())))), days:1, load:1, progress:0});
+    {id, level, activity:'Nouvelle tâche', resource:'', start: iso(nextWork(parse(iso(new Date())))), days:1, load:1, progress:0});
   commit();
+  focusNew(id);
 };
 
 // bouton en bas du tableau : ligne en fin de projet, au niveau de la dernière
@@ -395,8 +416,7 @@ $('#bAddEnd').onclick = () => {
     if (state.tasks[i].level < level) { state.tasks[i].collapsed = false; level = state.tasks[i].level; }
   state.tasks.push({id, level: last ? last.level : 1, activity:'Nouvelle tâche', resource:'', start: last ? last.start : iso(nextWork(parse(iso(new Date())))), days:1, load:1, progress:0});
   commit();
-  const input = $(`[data-id="${id}"][data-f="activity"]`);
-  input?.focus(); input?.select();
+  focusNew(id);
 };
 
 // indente (+1) ou désindente (-1) les lignes données, avec leurs tâches filles
@@ -426,8 +446,7 @@ $('#tasks').addEventListener('keydown', e => {
   const start = cur ? (isSum(list, i) ? summary(list, i).start : cur.start) : iso(nextWork(parse(iso(new Date()))));
   list.splice(at, 0, {id, level, activity:'Nouvelle tâche', resource:'', start, days:1, load:1, progress:0});
   commit();
-  const input = $(`[data-id="${id}"][data-f="activity"]`);
-  input?.focus(); input?.select();
+  focusNew(id);
 });
 
 // Tab / Maj+Tab dans le nom d'une tâche : indente ou désindente ; Échap quitte le champ
