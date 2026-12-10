@@ -102,6 +102,9 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 #tasks input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;width:13px;height:13px;border-radius:0;accent-color:#217346}
 #tasks input[type=checkbox]::before{content:none}
 #tasks .proj td{height:28px}
+#tasks tr:not(.proj) td:is(:nth-child(6),:nth-child(10),:nth-child(11)),#tasks tr:not(.proj) td:is(:nth-child(6),:nth-child(10),:nth-child(11)) input{text-align:center}
+#tasks input[type=number]{appearance:textfield;-moz-appearance:textfield}#tasks input[type=number]::-webkit-inner-spin-button{display:none}
+#tasks input[type=date]::-webkit-datetime-edit,#tasks input[type=date]::-webkit-datetime-edit-fields-wrapper{padding:0}
 .g-grip{position:absolute;top:0;bottom:0;width:30%;max-width:7px;cursor:ew-resize}
 .g-grip.l{left:0}.g-grip.r{right:0}
 .g-handle{position:absolute;z-index:3;top:calc(50% - 5px);width:10px;height:10px;box-sizing:border-box;border-radius:50%;border:2px solid var(--accent);background:#fff;opacity:0;cursor:crosshair;touch-action:none}
@@ -152,7 +155,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
   <span class="seg" id="ganttSeg" role="group" aria-label="Position de l'aperçu Gantt"><span class="seg-label">Gantt</span>
     <button data-gantt="top">Dessus</button><button data-gantt="right">À droite</button><button data-gantt="off">Masqué</button>
   </span>
-  <span class="brand-ver">v0.0.25 · test</span>
+  <span class="brand-ver">v0.0.26 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -165,7 +168,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <div id="right"><div id="gantt"></div></div>
   </div>
   <div class="lk-legend" aria-label="Couleurs des liaisons"><span class="lk-FD">FD : fin → début</span><span class="lk-DD">DD : début → début</span><span class="lk-FF">FF : fin → fin</span></div>
-  <p class="mute">Une tâche de 0 j est un jalon. Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond du début ou de la fin d'une barre vers le début ou la fin d'une autre. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Clic sur une ligne pour la sélectionner (Cmd/Ctrl+clic pour en ajouter, Maj+clic pour une plage), Cmd/Ctrl+Suppr la retire. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée et les flèches passent d'une case à l'autre, comme dans Excel. La charge est un total en jours, réparti sur la durée. Maj+Entrée dans le nom d'une tâche ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
+  <p class="mute">Une tâche de 0 j est un jalon. Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond du début ou de la fin d'une barre vers le début ou la fin d'une autre. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Clic sur une ligne pour la sélectionner (Cmd/Ctrl+clic pour en ajouter, Maj+clic pour une plage), Cmd/Ctrl+Suppr la retire. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée et les flèches passent d'une case à l'autre, comme dans Excel. La charge est un total en jours, réparti sur la durée sans pouvoir la dépasser. Maj+Entrée dans le nom d'une tâche ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
 </section>
 
 <section class="view" id="v-macro" hidden>
@@ -269,6 +272,9 @@ function migrate(s) {
   s.project ??= 'Nom du projet';
   for (const o of [s, ...s.versions])
     if (o && Array.isArray(o.tasks) && o.tasks.some(t => t && t.level === undefined)) o.tasks = nest(o.tasks, () => s.next++);
+  // une charge enregistrée au-delà de la durée est ramenée à celle-ci
+  for (const o of [s, ...s.versions])
+    for (const t of Array.isArray(o?.tasks) ? o.tasks : []) if (t?.load > 1) t.load = 1;
   // le type DF n'existe plus : ses liens sont retirés des données déjà enregistrées
   for (const o of [s, ...s.versions])
     for (const t of Array.isArray(o?.tasks) ? o.tasks : [])
@@ -446,11 +452,11 @@ function renderTasks() {
       const links = lk('preds', preds, 'Prédécesseurs') + lk('succs', succs, 'Successeurs');
       if (sum) {
         const x = summary(state.tasks, i);
-        return `<tr class="sum${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td></td><td>${x.start}</td><td>${x.days}</td><td>${x.end}</td>${links}<td>${num(x.load)}</td><td>${x.progress}</td></tr>`;
+        return `<tr class="sum${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td></td><td>${frDay(x.start)}</td><td>${x.days}</td><td>${frDay(x.end)}</td>${links}<td>${num(x.load)}</td><td>${x.progress}</td></tr>`;
       }
       return `<tr class="${t.ms ? 'ms' : ''}${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td>${field(t,'resource','text')}</td>
       <td>${field(t,'start','date')}</td><td>${field(t.ms ? {...t, days: 0} : t,'days','number','min="0" max="366" title="0 = jalon"')}</td>
-      <td>${workDays(t).at(-1)}</td>${links}
+      <td>${frDay(workDays(t).at(-1))}</td>${links}
       <td>${t.ms ? '—' : `<input class="ld" data-id="${t.id}" data-f="load" inputmode="decimal" value="${num(t.days * t.load)}" aria-label="Charge en jours">`}</td>
       <td>${field(t,'progress','number','min="0" max="100"')}</td></tr>`;
     }).join('');
@@ -535,7 +541,10 @@ function applyField(el) {
   else if (f === 'progress') t.progress = Math.min(100, Math.max(0, +el.value || 0));
   else if (f === 'load') {
     const v = number(el.value.replace(/j\s*$/i, ''));
-    if (v >= 0 && v <= 10000) t.load = v / t.days; // réparti également sur les jours de la tâche
+    if (v >= 0) {
+      if (v > t.days) alert(`La charge ne peut pas dépasser la durée de la tâche (${t.days} j).`);
+      t.load = Math.min(v, t.days) / t.days; // réparti également sur les jours de la tâche
+    }
   }
   else if (f === 'start') { if (el.value) setStart(t, el.value); }
   else if (f === 'preds' || f === 'succs') {
