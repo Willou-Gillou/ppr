@@ -44,7 +44,7 @@ dialog{border:1px solid var(--line);border-radius:8px;max-width:min(900px,95vw)}
 </head>
 <body>
 <header>
-  <h1>PPR — Project Planning &amp; Resource <small>v0.0.3 · test</small></h1>
+  <h1>PPR — Project Planning &amp; Resource <small>v0.0.4 · test</small></h1>
   <button class="pri" id="bImport">Importer un Cost Model</button>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
   <button id="bJson">Sauvegarder (JSON)</button>
@@ -70,13 +70,13 @@ dialog{border:1px solid var(--line);border-radius:8px;max-width:min(900px,95vw)}
     <button data-act="shorter">Durée −</button>
     <button data-act="longer">Durée +</button>
     <button data-act="remove">Supprimer</button>
-    <button data-act="outdent" title="Alt+Maj+←">⇤ Désindenter</button>
-    <button data-act="indent" title="Alt+Maj+→">Indenter ⇥</button>
+    <button data-act="outdent" title="Maj+Tab dans le nom de la tâche">⇤ Désindenter</button>
+    <button data-act="indent" title="Tab dans le nom de la tâche">Indenter ⇥</button>
     <button id="bFold">Tout réduire</button>
     <button id="bUnfold">Tout développer</button>
   </div>
   <div class="scroll"><table id="tasks"></table></div>
-  <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus).</p>
+  <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
 </section>
 
 <section class="view" id="v-macro" hidden>
@@ -340,14 +340,18 @@ function indent(ids, step) {
     i = end - 1;
   }
 }
+// Tab / Maj+Tab dans le nom d'une tâche : indente ou désindente ; Échap quitte le champ
 $('#tasks').addEventListener('keydown', e => {
-  if (!e.altKey || !e.shiftKey || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
-  const row = e.target.closest('[data-row]'); if (!row) return;
+  const el = e.target;
+  if (el.dataset.f !== 'activity') return;
+  if (e.key === 'Escape') return el.blur();
+  if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey) return;
   e.preventDefault();
-  const id = +row.dataset.row, f = e.target.dataset.f;
-  if (f === 'activity') state.tasks.find(t => t.id === id).activity = e.target.value;
-  indent(new Set([id]), e.key === 'ArrowRight' ? 1 : -1); commit();
-  if (f) $(`[data-row="${id}"] [data-f="${f}"]`)?.focus();
+  const id = +el.dataset.id, from = el.selectionStart, to = el.selectionEnd;
+  state.tasks.find(t => t.id === id).activity = el.value;
+  indent(new Set([id]), e.shiftKey ? -1 : 1); commit();
+  const input = $(`[data-id="${id}"][data-f="activity"]`);
+  input?.focus(); input?.setSelectionRange(from, to);
 });
 
 document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
