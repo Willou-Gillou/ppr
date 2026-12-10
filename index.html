@@ -29,6 +29,9 @@ td input{border:0;padding:3px;width:100%;background:transparent}
 .over{font-weight:700;text-decoration:underline}
 .legend span{padding:2px 8px;border-radius:4px;border:1px solid var(--line)}
 .mute{color:var(--mute)}
+#tasks .proj td{background:#e3e9f8;font-weight:700}#tasks .sum td{background:#f1f3f7;font-weight:600}
+.act{display:flex;align-items:center;gap:2px;min-width:300px}.tg{border:0;background:none;padding:0;width:20px;flex:none}
+.act input{font-weight:inherit}
 nav{display:flex;gap:4px;padding:10px 16px 0}nav button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 .view[hidden]{display:none}
 dialog{border:1px solid var(--line);border-radius:8px;max-width:min(900px,95vw)}
@@ -41,7 +44,7 @@ dialog{border:1px solid var(--line);border-radius:8px;max-width:min(900px,95vw)}
 </head>
 <body>
 <header>
-  <h1>PPR — Project Planning &amp; Resource <small>v0.0.2 · test</small></h1>
+  <h1>PPR — Project Planning &amp; Resource <small>v0.0.3 · test</small></h1>
   <button class="pri" id="bImport">Importer un Cost Model</button>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
   <button id="bJson">Sauvegarder (JSON)</button>
@@ -67,6 +70,10 @@ dialog{border:1px solid var(--line);border-radius:8px;max-width:min(900px,95vw)}
     <button data-act="shorter">Durée −</button>
     <button data-act="longer">Durée +</button>
     <button data-act="remove">Supprimer</button>
+    <button data-act="outdent" title="Alt+Maj+←">⇤ Désindenter</button>
+    <button data-act="indent" title="Alt+Maj+→">Indenter ⇥</button>
+    <button id="bFold">Tout réduire</button>
+    <button id="bUnfold">Tout développer</button>
   </div>
   <div class="scroll"><table id="tasks"></table></div>
   <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus).</p>
@@ -144,21 +151,49 @@ function workDays(t) {
 }
 
 const demo = () => ({
+  project: 'Projet de démonstration',
   tasks: [
-    {id:1, phase:'Cadrage', activity:'Projet Alpha', resource:'Ressource A', start:'2026-12-14', days:3, load:1, progress:0},
-    {id:2, phase:'Cadrage', activity:'Projet Alpha', resource:'Ressource B', start:'2026-12-15', days:2, load:0.5, progress:0},
-    {id:3, phase:'Déploiement', activity:'Projet Beta', resource:'Ressource C', start:'2026-12-17', days:4, load:1, progress:0}
-  ], versions: [], returns: [], next: 4
+    {id:1, level:1, activity:'Cadrage', resource:'', start:'2026-12-14', days:1, load:1, progress:0},
+    {id:2, level:2, activity:'Atelier de lancement', resource:'Ressource A', start:'2026-12-14', days:3, load:1, progress:0},
+    {id:3, level:2, activity:'Étude', resource:'Ressource B', start:'2026-12-15', days:2, load:0.5, progress:0},
+    {id:4, level:1, activity:'Déploiement', resource:'', start:'2026-12-17', days:1, load:1, progress:0},
+    {id:5, level:2, activity:'Installation', resource:'Ressource C', start:'2026-12-17', days:4, load:1, progress:0}
+  ], versions: [], returns: [], next: 6
 });
 
+// anciennes données (colonne Phase) : chaque phase devient une tâche mère
+function nest(tasks, newId) {
+  const groups = new Map();
+  for (const t of tasks) {
+    const ph = String(t.phase || '').trim();
+    if (!groups.has(ph)) groups.set(ph, []);
+    groups.get(ph).push(t);
+  }
+  return [...groups].flatMap(([ph, list]) => {
+    list.forEach(t => { t.level = ph ? 2 : 1; delete t.phase; });
+    return ph ? [{id: newId(), level:1, activity: ph, resource:'', start: list[0].start, days:1, load:1, progress:0}, ...list] : list;
+  });
+}
+function migrate(s) {
+  if (!s || !Array.isArray(s.tasks) || !Array.isArray(s.versions)) return s;
+  s.project ??= 'Nom du projet';
+  for (const o of [s, ...s.versions])
+    if (o && Array.isArray(o.tasks) && o.tasks.some(t => t && t.level === undefined)) o.tasks = nest(o.tasks, () => s.next++);
+  return s;
+}
+const isSum = (list, i) => list[i + 1]?.level > list[i].level;
+const leaves = list => list.filter((t, i) => !isSum(list, i));
+// index de la première ligne qui ne fait plus partie de la branche i
+function branchEnd(list, i) { let j = i + 1; while (j < list.length && list[j].level > list[i].level) j++; return j; }
+
 function valid(s) {
-  return s && Array.isArray(s.tasks) && Array.isArray(s.versions) && Array.isArray(s.returns) && Number.isInteger(s.next)
+  return s && typeof s.project === 'string' && Array.isArray(s.tasks) && Array.isArray(s.versions) && Array.isArray(s.returns) && Number.isInteger(s.next)
     && [s.tasks, ...s.versions.map(v => v && v.tasks)].every(list => Array.isArray(list) && list.every(t =>
-      t && Number.isInteger(t.id) && /^\d{4}-\d{2}-\d{2}$/.test(t.start) && !isNaN(parse(t.start))
+      t && Number.isInteger(t.id) && Number.isInteger(t.level) && t.level >= 1 && /^\d{4}-\d{2}-\d{2}$/.test(t.start) && !isNaN(parse(t.start))
       && Number.isInteger(t.days) && t.days >= 1 && t.days <= 366 && (t.load === 0.5 || t.load === 1)));
 }
 let state = demo(), month = iso(new Date()).slice(0, 7);
-try { const s = JSON.parse(localStorage.getItem(KEY)); if (valid(s)) state = s; } catch (e) {}
+try { const s = migrate(JSON.parse(localStorage.getItem(KEY))); if (valid(s)) state = s; } catch (e) {}
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch (e) { alert('Sauvegarde locale impossible : pense à exporter en JSON.'); }
@@ -167,7 +202,7 @@ function save() {
 // ressource|date -> {v: charge, a: activités}
 function cells(tasks) {
   const m = new Map();
-  for (const t of tasks) {
+  for (const t of leaves(tasks)) {
     if (!String(t.resource).trim()) continue;
     for (const d of workDays(t)) {
       const k = t.resource + '|' + d, c = m.get(k) || {v:0, a:[]};
@@ -180,16 +215,45 @@ const sig = c => c ? c.v + '/' + [...c.a].sort().join(',') : '';
 const kind = (o, n) => sig(o) === sig(n) ? '' : !o ? 'add' : !n ? 'del' : 'mod';
 
 const selected = new Set();
+// résumé d'une tâche mère à partir de ses tâches filles
+function summary(list, i) {
+  const kids = leaves(list.slice(i, branchEnd(list, i))).map(t => ({t, d: workDays(t)}));
+  const start = kids.map(k => k.d[0]).sort()[0], end = kids.map(k => k.d.at(-1)).sort().at(-1);
+  let days = 0;
+  for (let d = parse(start); d <= parse(end); d = addDays(d, 1)) if (!isOff(d)) days++;
+  const weight = kids.reduce((n, k) => n + k.t.days * k.t.load, 0);
+  return {start, end, days, load: weight, progress: Math.round(kids.reduce((n, k) => n + k.t.progress * k.t.days * k.t.load, 0) / weight)};
+}
+// lignes visibles : les branches réduites sont sautées
+function visible() {
+  const out = [];
+  for (let i = 0; i < state.tasks.length; i++) {
+    const t = state.tasks[i], sum = isSum(state.tasks, i);
+    out.push({t, i, sum});
+    if (sum && t.collapsed) i = branchEnd(state.tasks, i) - 1;
+  }
+  return out;
+}
+const num = n => String(n).replace('.', ',');
 function renderTasks() {
   const field = (t, f, type, extra = '') => `<input data-id="${t.id}" data-f="${f}" type="${type}" value="${esc(t[f])}" ${extra}>`;
-  $('#tasks').innerHTML = '<tr><th></th><th>N°</th><th>Phase</th><th>Activité</th><th>Ressource</th><th>Début</th><th>Durée (j)</th><th>Fin</th><th>Charge</th><th>Suivi %</th></tr>' +
-    state.tasks.map(t => `<tr>
-      <td><input type="checkbox" data-sel="${t.id}" ${selected.has(t.id) ? 'checked' : ''}></td><td>${t.id}</td>
-      <td>${field(t,'phase','text')}</td><td>${field(t,'activity','text')}</td><td>${field(t,'resource','text')}</td>
+  $('#tasks').innerHTML = '<tr><th></th><th>N°</th><th>Nom de la tâche</th><th>Ressource</th><th>Début</th><th>Durée (j)</th><th>Fin</th><th>Charge</th><th>Suivi %</th></tr>' +
+    `<tr class="proj"><td></td><td>0</td><td colspan="7"><input id="project" value="${esc(state.project)}" aria-label="Nom du projet"></td></tr>` +
+    visible().map(({t, i, sum}) => {
+      const name = `<div class="act" style="padding-left:${t.level * 20}px">${sum
+        ? `<button class="tg" data-tg="${t.id}" aria-expanded="${!t.collapsed}" title="${t.collapsed ? 'Développer' : 'Réduire'}">${t.collapsed ? '▸' : '▾'}</button>`
+        : '<span class="tg"></span>'}${field(t, 'activity', 'text')}</div>`;
+      const head = `<td><input type="checkbox" data-sel="${t.id}" ${selected.has(t.id) ? 'checked' : ''}></td><td>${i + 1}</td><td>${name}</td>`;
+      if (sum) {
+        const x = summary(state.tasks, i);
+        return `<tr class="sum" data-row="${t.id}">${head}<td></td><td>${x.start}</td><td>${x.days}</td><td>${x.end}</td><td>${num(x.load)} j</td><td>${x.progress}</td></tr>`;
+      }
+      return `<tr data-row="${t.id}">${head}<td>${field(t,'resource','text')}</td>
       <td>${field(t,'start','date')}</td><td>${field(t,'days','number','min="1" max="366"')}</td>
       <td>${workDays(t).at(-1)}</td>
       <td><select data-id="${t.id}" data-f="load"><option value="1" ${t.load === 1 ? 'selected' : ''}>1</option><option value="0.5" ${t.load === 0.5 ? 'selected' : ''}>0,5</option></select></td>
-      <td>${field(t,'progress','number','min="0" max="100"')}</td></tr>`).join('');
+      <td>${field(t,'progress','number','min="0" max="100"')}</td></tr>`;
+    }).join('');
 }
 
 const reference = () => state.versions[$('#ref').value] || null;
@@ -229,6 +293,7 @@ function commit() { save(); render(); }
 
 $('#tasks').addEventListener('change', e => {
   const el = e.target;
+  if (el.id === 'project') { state.project = el.value; commit(); return; }
   if (el.dataset.sel) { const id = +el.dataset.sel; el.checked ? selected.add(id) : selected.delete(id); return; }
   const t = state.tasks.find(t => t.id === +el.dataset.id), f = el.dataset.f;
   if (!t) return;
@@ -239,21 +304,69 @@ $('#tasks').addEventListener('change', e => {
   else t[f] = el.value;
   commit();
 });
+function fold(i, closed) {
+  const t = state.tasks[i]; t.collapsed = closed;
+  if (closed) state.tasks.slice(i + 1, branchEnd(state.tasks, i)).forEach(x => selected.delete(x.id));
+}
+$('#tasks').addEventListener('click', e => {
+  const id = +e.target.dataset.tg; if (!id) return;
+  const i = state.tasks.findIndex(t => t.id === id);
+  fold(i, !state.tasks[i].collapsed); commit();
+});
+$('#bFold').onclick = () => { state.tasks.forEach((t, i) => { if (isSum(state.tasks, i)) fold(i, true); }); commit(); };
+$('#bUnfold').onclick = () => { state.tasks.forEach(t => t.collapsed = false); commit(); };
+
+// la nouvelle ligne se place après la dernière ligne cochée (et sa branche), sinon à la fin
 $('#bAdd').onclick = () => {
-  state.tasks.push({id: state.next++, phase:'', activity:'Nouvelle activité', resource:'', start: iso(nextWork(parse(iso(new Date())))), days:1, load:1, progress:0});
+  const list = state.tasks;
+  let i = list.length - 1;
+  while (i >= 0 && !selected.has(list[i].id)) i--;
+  const level = i >= 0 ? list[i].level : 1;
+  list.splice(i >= 0 ? branchEnd(list, i) : list.length, 0,
+    {id: state.next++, level, activity:'Nouvelle tâche', resource:'', start: iso(nextWork(parse(iso(new Date())))), days:1, load:1, progress:0});
   commit();
 };
+
+// indente (+1) ou désindente (-1) les lignes données, avec leurs tâches filles
+function indent(ids, step) {
+  const list = state.tasks;
+  for (let i = 0; i < list.length; i++) {
+    if (!ids.has(list[i].id)) continue;
+    const end = branchEnd(list, i), level = list[i].level + step;
+    if (level >= 1 && level <= (i ? list[i - 1].level + 1 : 1)) {
+      for (let j = i; j < end; j++) list[j].level += step;
+      if (step > 0) for (let j = i - 1; j >= 0; j--) if (list[j].level < level) { list[j].collapsed = false; break; }
+    }
+    i = end - 1;
+  }
+}
+$('#tasks').addEventListener('keydown', e => {
+  if (!e.altKey || !e.shiftKey || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+  const row = e.target.closest('[data-row]'); if (!row) return;
+  e.preventDefault();
+  const id = +row.dataset.row, f = e.target.dataset.f;
+  if (f === 'activity') state.tasks.find(t => t.id === id).activity = e.target.value;
+  indent(new Set([id]), e.key === 'ArrowRight' ? 1 : -1); commit();
+  if (f) $(`[data-row="${id}"] [data-f="${f}"]`)?.focus();
+});
+
 document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
   if (!selected.size) return alert('Coche au moins une ligne.');
-  const act = b.dataset.act, n = Math.max(1, Math.round(+$('#n').value) || 1);
-  if (act === 'remove') {
-    if (!confirm(`Supprimer ${selected.size} ligne(s) ?`)) return;
-    state.tasks = state.tasks.filter(t => !selected.has(t.id)); selected.clear();
-  } else for (const t of state.tasks.filter(t => selected.has(t.id))) {
-    if (act === 'back') t.start = shiftWork(t.start, -n);
-    if (act === 'fwd') t.start = shiftWork(t.start, n);
-    if (act === 'shorter') t.days = Math.max(1, t.days - n);
-    if (act === 'longer') t.days = Math.min(366, t.days + n);
+  const act = b.dataset.act, n = Math.max(1, Math.round(+$('#n').value) || 1), list = state.tasks;
+  if (act === 'indent' || act === 'outdent') indent(selected, act === 'indent' ? 1 : -1);
+  else {
+    // cocher une tâche mère vise aussi toutes ses tâches filles
+    const ids = new Set();
+    list.forEach((t, i) => { if (selected.has(t.id)) list.slice(i, branchEnd(list, i)).forEach(x => ids.add(x.id)); });
+    if (act === 'remove') {
+      if (!confirm(`Supprimer ${ids.size} ligne(s) ?`)) return;
+      state.tasks = list.filter(t => !ids.has(t.id)); selected.clear();
+    } else for (const t of leaves(list).filter(t => ids.has(t.id))) {
+      if (act === 'back') t.start = shiftWork(t.start, -n);
+      if (act === 'fwd') t.start = shiftWork(t.start, n);
+      if (act === 'shorter') t.days = Math.max(1, t.days - n);
+      if (act === 'longer') t.days = Math.min(366, t.days + n);
+    }
   }
   commit();
 });
@@ -272,7 +385,7 @@ $('#grid').addEventListener('click', e => {
 $('#month').onchange = e => { month = e.target.value; renderGrid(); };
 // années couvertes par les tâches (et la version comparée), au minimum l'année en cours
 function years(...lists) {
-  const y = lists.flat().flatMap(t => { const d = workDays(t); return [+d[0].slice(0, 4), +d.at(-1).slice(0, 4)]; });
+  const y = lists.flatMap(leaves).flatMap(t => { const d = workDays(t); return [+d[0].slice(0, 4), +d.at(-1).slice(0, 4)]; });
   const cur = new Date().getUTCFullYear(), min = Math.min(cur, ...y), max = Math.max(cur, ...y);
   return Array.from({length: max - min + 1}, (_, i) => min + i);
 }
@@ -296,7 +409,7 @@ $('#bLoad').onclick = () => $('#file').click();
 $('#file').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
-    const s = JSON.parse(await f.text()); if (!valid(s)) throw 0;
+    const s = migrate(JSON.parse(await f.text())); if (!valid(s)) throw 0;
     state = s; selected.clear(); save(); render('');
   } catch (err) { alert('Fichier PPR invalide.'); }
 };
@@ -305,30 +418,25 @@ document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
   document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + b.dataset.view);
 });
 
-// --- Vue macro-planning : une barre par phase puis par activité ---
+// --- Vue macro-planning : même hiérarchie que le tableur ---
 function renderGantt() {
-  const box = $('#gantt');
-  if (!state.tasks.length) { box.textContent = 'Aucune tâche.'; return; }
-  const phases = new Map();
-  for (const t of state.tasks) {
-    const days = workDays(t), s = days[0], e = days.at(-1), ph = t.phase || 'Sans phase';
-    if (!phases.has(ph)) phases.set(ph, new Map());
-    const acts = phases.get(ph), r = acts.get(t.activity);
-    acts.set(t.activity, r ? [s < r[0] ? s : r[0], e > r[1] ? e : r[1]] : [s, e]);
-  }
-  const spans = [...phases.values()].flatMap(a => [...a.values()]);
-  const min = parse(spans.map(x => x[0]).sort()[0]), max = parse(spans.map(x => x[1]).sort().at(-1));
+  const box = $('#gantt'), list = state.tasks;
+  if (!list.length) { box.textContent = 'Aucune tâche.'; return; }
+  const all = summary([{level:0}, ...list], 0);
+  const min = parse(all.start), max = parse(all.end);
   const from = new Date(Date.UTC(min.getUTCFullYear(), min.getUTCMonth(), 1));
   const to = new Date(Date.UTC(max.getUTCFullYear(), max.getUTCMonth() + 1, 1));
   const pct = d => (d - from) / (to - from) * 100;
   let months = '';
   for (let d = from; d < to; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)))
     months += `<span class="g-month" style="left:${pct(d)}%">${d.toLocaleDateString('fr-FR', {month:'short', year:'2-digit', timeZone:'UTC'})}</span>`;
-  const row = (name, [s, e], cls) => `<div class="g-row ${cls}"><div class="g-name" title="${esc(name)}">${esc(name)}</div><div class="g-track"><div class="g-bar" title="${esc(name)} : ${s} → ${e}" style="left:${pct(parse(s))}%;width:${pct(addDays(parse(e), 1)) - pct(parse(s))}%"></div></div></div>`;
-  box.innerHTML = `<div class="g-row"><div class="g-name">Phase / activité</div><div class="g-track">${months}</div></div>` +
-    [...phases].map(([ph, acts]) => {
-      const v = [...acts.values()];
-      return row(ph, [v.map(x => x[0]).sort()[0], v.map(x => x[1]).sort().at(-1)], 'g-phase') + [...acts].map(([a, span]) => row(a, span, '')).join('');
+  const row = (name, level, s, e, cls) => `<div class="g-row ${cls}"><div class="g-name" style="padding-left:${8 + level * 14}px" title="${esc(name)}">${esc(name)}</div><div class="g-track"><div class="g-bar" title="${esc(name)} : ${s} → ${e}" style="left:${pct(parse(s))}%;width:${pct(addDays(parse(e), 1)) - pct(parse(s))}%"></div></div></div>`;
+  box.innerHTML = `<div class="g-row"><div class="g-name">Tâche</div><div class="g-track">${months}</div></div>` +
+    row(state.project, 0, all.start, all.end, 'g-phase') +
+    visible().map(({t, i, sum}) => {
+      if (sum) { const x = summary(list, i); return row(t.activity, t.level, x.start, x.end, 'g-phase'); }
+      const d = workDays(t);
+      return row(t.activity, t.level, d[0], d.at(-1), '');
     }).join('');
 }
 
@@ -393,7 +501,7 @@ function readCsv(str) {
   return [{name: 'CSV', rows}];
 }
 const FIELDS = [
-  ['phase', 'Phase', /phase|lot|étape/i], ['activity', 'Activité *', /activit|tâche|tache|libell|description|prestation/i],
+  ['phase', 'Phase (tâche mère)', /phase|lot|étape/i], ['activity', 'Activité *', /activit|tâche|tache|libell|description|prestation/i],
   ['resource', 'Ressource / profil', /ressource|resource|profil|intervenant/i], ['total', 'Charge totale (j)', /jours|charge|j\/h|\bjh\b|quantit|effort/i],
   ['start', 'Date de début', /d[ée]but|start/i]
 ];
@@ -457,7 +565,7 @@ $('#doImp').onclick = () => {
   if (!res) return alert('Choisis la colonne « Activité ».');
   if (!res.tasks.length) return alert('Aucune ligne exploitable avec ces colonnes.');
   if ($('#replace').checked) { state.tasks = []; selected.clear(); }
-  for (const t of res.tasks) state.tasks.push({id: state.next++, ...t});
+  state.tasks.push(...nest(res.tasks.map(t => ({id: state.next++, ...t})), () => state.next++));
   $('#imp').close(); commit();
   alert(`${res.tasks.length} ligne(s) importée(s), ${res.skipped} ignorée(s) (sans activité ou sans charge).`);
 };
