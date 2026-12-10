@@ -70,7 +70,12 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 /* liens entre tâches */
 #gantt{position:relative}
 .g-links{position:absolute;left:0;top:0;z-index:2;pointer-events:none;overflow:visible}
-.g-links path{fill:none;stroke:#4b5563;stroke-width:1.3}
+.g-links path{fill:none;stroke:var(--lk,#4b5563);stroke-width:1.5}
+/* une couleur par type de liaison, reprise dans la légende */
+.lk-FD{--lk:#374151}.lk-DD{--lk:#7c3aed}.lk-FF{--lk:#d97706}.lk-DF{--lk:#db2777}
+.lk-legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 0;font-size:11.5px;color:#4b5563}
+.lk-legend span::before{content:"";display:inline-block;width:18px;height:3px;margin-right:6px;vertical-align:middle;background:var(--lk)}
+#split[data-pos=off]~.lk-legend{display:none}
 .g-links .hit{stroke:transparent;stroke-width:9;pointer-events:stroke;cursor:pointer}.g-links .hit:hover{stroke:rgba(192,57,43,.35)}
 .g-links .temp{stroke:var(--accent);stroke-dasharray:5 4}
 .g-bar{cursor:grab;touch-action:none}
@@ -123,7 +128,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.16 · test</span>
+  <span class="brand-ver">v0.0.17 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -155,6 +160,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
       <button id="bAddEnd" class="add-end">＋ Ajouter une ligne</button></div>
     <div id="right"><div id="gantt"></div></div>
   </div>
+  <div class="lk-legend" aria-label="Couleurs des liaisons"><span class="lk-FD">FD : fin → début</span><span class="lk-DD">DD : début → début</span><span class="lk-FF">FF : fin → fin</span><span class="lk-DF">DF : début → fin</span></div>
   <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond au bout d'une barre vers une autre tâche. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
 </section>
 
@@ -808,9 +814,11 @@ function drawLinks() {
   const box = $('#gantt');
   box.querySelector('.g-links')?.remove();
   const svg = SVG('svg', {class: 'g-links', width: box.clientWidth, height: box.clientHeight});
-  const marker = SVG('marker', {id: 'arr', viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 6, markerHeight: 6, orient: 'auto'});
-  marker.append(SVG('path', {d: 'M0 0L8 4L0 8z', style: 'fill:#4b5563;stroke:none'}));
-  svg.append(marker);
+  for (const type of TYPES) {
+    const marker = SVG('marker', {id: 'arr-' + type, class: 'lk-' + type, viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 6, markerHeight: 6, orient: 'auto'});
+    marker.append(SVG('path', {d: 'M0 0L8 4L0 8z', style: 'fill:var(--lk);stroke:none'}));
+    svg.append(marker);
+  }
   for (const t of state.tasks) for (const l of t.preds || []) {
     const a = barBox(l.id), b = barBox(t.id);
     if (!a || !b || a.id === b.id) continue;
@@ -821,7 +829,7 @@ function drawLinks() {
     const hit = SVG('path', {d, class: 'hit', 'data-from': l.id, 'data-to': t.id});
     const title = SVG('title', {}); title.textContent = `${l.type}${l.lag ? (l.lag > 0 ? ' +' : ' ') + l.lag + ' j' : ''} — cliquer pour supprimer`;
     hit.append(title);
-    svg.append(SVG('path', {d, 'marker-end': 'url(#arr)'}), hit);
+    svg.append(SVG('path', {d, class: 'lk-' + l.type, 'marker-end': `url(#arr-${l.type})`}), hit);
   }
   box.append(svg);
 }
