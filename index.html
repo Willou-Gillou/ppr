@@ -47,6 +47,7 @@ input[type=checkbox]:checked{background:var(--accent)}input[type=checkbox]:check
 #tasks td:nth-child(2){border-left:4px solid var(--phase,transparent);color:var(--mute);font-variant-numeric:tabular-nums}
 .act{display:flex;align-items:center;gap:2px;min-width:300px}.act input{font-weight:inherit}
 .tg{border:0;background:none;padding:0;width:20px;flex:none;color:var(--accent)}
+button.add-end{display:block;width:100%;border:0;border-radius:0;background:none;color:var(--accent);text-align:left;padding:8px 12px;position:sticky;left:0}button.add-end:hover{background:#fff5f5}
 #grid td,#grid th{min-width:34px;text-align:center;border-right:1px solid #f0f0f0;padding:5px 4px}
 #grid .res{position:sticky;left:0;background:#fff;text-align:left;min-width:140px;z-index:1}
 #grid th.res{z-index:3;background:#f8f8f8}
@@ -87,7 +88,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.8 · test</span>
+  <span class="brand-ver">v0.0.9 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -111,7 +112,8 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button id="bFold">Tout réduire</button>
     <button id="bUnfold">Tout développer</button>
   </div>
-  <div class="scroll"><table id="tasks"></table></div>
+  <div class="scroll" id="tscroll"><table id="tasks"></table>
+    <button id="bAddEnd" class="add-end">＋ Ajouter une ligne</button></div>
   <p class="mute">Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Entrée ajoute une ligne. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
 </section>
 
@@ -382,6 +384,19 @@ $('#bAdd').onclick = () => {
   list.splice(i >= 0 ? branchEnd(list, i) : list.length, 0,
     {id: state.next++, level, activity:'Nouvelle tâche', resource:'', start: iso(nextWork(parse(iso(new Date())))), days:1, load:1, progress:0});
   commit();
+};
+
+// bouton en bas du tableau : ligne en fin de projet, au niveau de la dernière
+$('#bAddEnd').onclick = () => {
+  const last = state.tasks.at(-1), id = state.next++;
+  // la ligne doit rester visible : on ouvre les branches qui la contiennent
+  let level = last ? last.level : 1;
+  for (let i = state.tasks.length - 1; i >= 0; i--)
+    if (state.tasks[i].level < level) { state.tasks[i].collapsed = false; level = state.tasks[i].level; }
+  state.tasks.push({id, level: last ? last.level : 1, activity:'Nouvelle tâche', resource:'', start: last ? last.start : iso(nextWork(parse(iso(new Date())))), days:1, load:1, progress:0});
+  commit();
+  const input = $(`[data-id="${id}"][data-f="activity"]`);
+  input?.focus(); input?.select();
 };
 
 // indente (+1) ou désindente (-1) les lignes données, avec leurs tâches filles
