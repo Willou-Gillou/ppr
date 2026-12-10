@@ -44,7 +44,7 @@ dialog{border:1px solid var(--line);border-radius:8px;max-width:min(900px,95vw)}
 </head>
 <body>
 <header>
-  <h1>PPR — Project Planning &amp; Resource <small>v0.0.4 · test</small></h1>
+  <h1>PPR — Project Planning &amp; Resource <small>v0.0.5 · test</small></h1>
   <button class="pri" id="bImport">Importer un Cost Model</button>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
   <button id="bJson">Sauvegarder (JSON)</button>
@@ -235,17 +235,27 @@ function visible() {
   return out;
 }
 const num = n => String(n).replace('.', ',');
+// numérotation hiérarchique : 1, 1.1, 1.1.1…
+function numbering(list) {
+  const count = [];
+  return list.map(t => {
+    count.length = t.level;
+    count[t.level - 1] = (count[t.level - 1] || 0) + 1;
+    return Array.from(count, n => n || 1).join('.');
+  });
+}
 let rendering = false; // le remplacement du tableau fait émettre un « change » au champ en cours de saisie
 function renderTasks() {
   const field = (t, f, type, extra = '') => `<input data-id="${t.id}" data-f="${f}" type="${type}" value="${esc(t[f])}" ${extra}>`;
   rendering = true;
+  const wbs = numbering(state.tasks);
   $('#tasks').innerHTML = '<tr><th></th><th>N°</th><th>Nom de la tâche</th><th>Ressource</th><th>Début</th><th>Durée (j)</th><th>Fin</th><th>Charge</th><th>Suivi %</th></tr>' +
     `<tr class="proj"><td></td><td>0</td><td colspan="7"><input id="project" value="${esc(state.project)}" aria-label="Nom du projet"></td></tr>` +
     visible().map(({t, i, sum}) => {
       const name = `<div class="act" style="padding-left:${t.level * 20}px">${sum
         ? `<button class="tg" data-tg="${t.id}" aria-expanded="${!t.collapsed}" title="${t.collapsed ? 'Développer' : 'Réduire'}">${t.collapsed ? '▸' : '▾'}</button>`
         : '<span class="tg"></span>'}${field(t, 'activity', 'text')}</div>`;
-      const head = `<td><input type="checkbox" data-sel="${t.id}" ${selected.has(t.id) ? 'checked' : ''}></td><td>${i + 1}</td><td>${name}</td>`;
+      const head = `<td><input type="checkbox" data-sel="${t.id}" ${selected.has(t.id) ? 'checked' : ''}></td><td>${wbs[i]}</td><td>${name}</td>`;
       if (sum) {
         const x = summary(state.tasks, i);
         return `<tr class="sum" data-row="${t.id}">${head}<td></td><td>${x.start}</td><td>${x.days}</td><td>${x.end}</td><td>${num(x.load)} j</td><td>${x.progress}</td></tr>`;
@@ -439,12 +449,13 @@ function renderGantt() {
   for (let d = from; d < to; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)))
     months += `<span class="g-month" style="left:${pct(d)}%">${d.toLocaleDateString('fr-FR', {month:'short', year:'2-digit', timeZone:'UTC'})}</span>`;
   const row = (name, level, s, e, cls) => `<div class="g-row ${cls}"><div class="g-name" style="padding-left:${8 + level * 14}px" title="${esc(name)}">${esc(name)}</div><div class="g-track"><div class="g-bar" title="${esc(name)} : ${s} → ${e}" style="left:${pct(parse(s))}%;width:${pct(addDays(parse(e), 1)) - pct(parse(s))}%"></div></div></div>`;
+  const wbs = numbering(list);
   box.innerHTML = `<div class="g-row"><div class="g-name">Tâche</div><div class="g-track">${months}</div></div>` +
     row(state.project, 0, all.start, all.end, 'g-phase') +
     visible().map(({t, i, sum}) => {
-      if (sum) { const x = summary(list, i); return row(t.activity, t.level, x.start, x.end, 'g-phase'); }
+      if (sum) { const x = summary(list, i); return row(`${wbs[i]} ${t.activity}`, t.level, x.start, x.end, 'g-phase'); }
       const d = workDays(t);
-      return row(t.activity, t.level, d[0], d.at(-1), '');
+      return row(`${wbs[i]} ${t.activity}`, t.level, d[0], d.at(-1), '');
     }).join('');
 }
 
