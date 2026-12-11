@@ -205,7 +205,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.59 · test</span>
+  <span class="brand-ver" id="ver">v0.1</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -1425,6 +1425,7 @@ $('#gantt').addEventListener('click', e => {
 $('#split').addEventListener('scroll', e => e.target.id === 'split' && e.target.style.setProperty('--sy', e.target.scrollTop + 'px'), true);
 new ResizeObserver(align).observe($('#tasks'));
 // un seul volet à droite du tableur : Gantt, RCS ou rien ; son onglet commence à son bord gauche
+if (/(^|\.)github\.io$|^localhost$|^$/.test(location.hostname)) $('#ver').textContent += ' · test';
 const PANEL_KEY = 'ppr.panel', SASH_KEY = 'ppr.lw';
 // séparateur entre le tableur et l'aperçu : on le glisse (ou ← → au clavier) ; double-clic pour revenir à la taille d'origine
 {

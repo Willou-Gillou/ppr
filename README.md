@@ -1,10 +1,10 @@
 # PPR - Planning Projet & Ressources
 
-Application en une seule page (`index.html`, sans build) qui relie les tâches d'un projet au planning des ressources (RCS).
+Application web mono-fichier (`index.html`) : planning façon MS Project, aperçu Gantt, vue RCS (ressources x jours) et import d'un export Macro Planning.
 
-- **Test** : ce dépôt, publié avec GitHub Pages.
+- **Tests** : ce dépôt, publié sur GitHub Pages.
 - **Production** : GitLab `willoudev/ppr`, qui publie la version désignée par `RELEASE_SHA`.
 
-Les données restent dans le navigateur (localStorage), avec sauvegarde en JSON et export CSV au format RCS.
+Version courante : v0.1.
 
-Ne verser aucune donnée réelle (noms de ressources, plannings) dans ce dépôt.
+Aucune donnée réelle (noms de ressources, plannings, clients, montants) ne doit être versée dans ce dépôt public.
