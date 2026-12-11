@@ -121,7 +121,8 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .g-row.ms .g-handle.s{margin-left:-19px}.g-row.ms .g-handle.e{margin-left:9px}.g-row.ms .g-date{padding-left:24px!important}
 .ms-mark{color:var(--phase);font-size:10px;text-align:center}
 .g-row:not(.g-phase):not(.ms) .g-bar{top:calc(50% - 7px);height:14px}
-.g-done,.g-rest{position:absolute;top:0;bottom:0;border-radius:inherit;pointer-events:none}.g-done{left:0;background:rgba(0,0,0,.3)}.g-rest{right:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.38) 0 3px,transparent 3px 6px)}
+.g-done,.g-rest{position:absolute;top:0;bottom:0;border-radius:inherit;pointer-events:none}/* part faite : hachures sombres ; part restante : fond plein (0 % = plein, 100 % = hachuré) */
+.g-done{left:0;background:repeating-linear-gradient(135deg,rgba(0,0,0,.42) 0 3px,rgba(0,0,0,.08) 3px 6px)}.g-rest{display:none}
 .g-n{position:absolute;inset:0;overflow:hidden;text-align:center;line-height:14px;font-size:9px;font-weight:700;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.5);white-space:nowrap;pointer-events:none}
 #tasks tr.sel td{background:#fbdcd8!important}
 /* présentation façon Excel : quadrillage, lignes serrées, cellule active encadrée */
@@ -190,7 +191,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.46 · test</span>
+  <span class="brand-ver">v0.0.47 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
