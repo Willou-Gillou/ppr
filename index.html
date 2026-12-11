@@ -75,6 +75,8 @@ button.add-end{display:block;width:100%;border:0;border-radius:0;background:none
 :is(#grid,#sgrid) input.rf{width:100%;border:1px solid transparent;border-radius:3px;background:transparent;padding:0;text-align:center;font:inherit}
 :is(#grid,#sgrid) input.rf:focus{border-color:var(--accent);background:#fff;outline:none}
 :is(#grid,#sgrid) td.add.add,.legend .add{background:#fff3a3}:is(#grid,#sgrid) td.mod.mod,.legend .mod{background:#ffbf80}:is(#grid,#sgrid) td.del.del,.legend .del{background:#ff9c9c}:is(#grid,#sgrid) td.ret.ret,.legend .ret{background:#9fc5ff}
+:is(#grid,#sgrid) td.ok.ok,.legend .ok{background:#a8e0a0}
+:is(#grid,#sgrid) td.na.na,.legend .na{background:#8a8f98;color:#fff}
 .over{font-weight:700;text-decoration:underline}
 .legend span{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600}
 .mute{color:var(--mute)}
@@ -186,7 +188,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.42 · test</span>
+  <span class="brand-ver">v0.0.43 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -229,7 +231,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button id="bValid">Marquer « validé par planif »</button>
   </div>
   <div class="bar legend">
-    <span class="del">Annulation</span><span class="mod">Modification</span><span class="add">Ajout</span><span class="ret">Retour planif (clic sur une case modifiée)</span>
+    <span class="del">Annulation</span><span class="mod">Modification</span><span class="add">Ajout</span><span class="ret">Retour planif (clic sur une case modifiée)</span><span class="ok">Validé par planif</span><span class="na">Ressource indispo (Alt+clic sur une case)</span>
   </div>
   <h2>Vue RCS</h2>
   <div class="bar"><span class="mute" id="summary"></span></div>
@@ -581,11 +583,14 @@ function renderGrid() {
         const k = r + '|' + iso(d), c = now.get(k), o = old && old.get(k);
         let cls = isOff(d) ? 'd off' : 'd', diff = old ? kind(o, c) : '';
         if (diff) cls += ' ' + (state.returns.includes(k) ? 'ret' : diff);
+        else if (c && ref?.validated) cls += ' ok'; // inchangé par rapport à la version validée par planif
+        const na = state.unavail?.includes(k);
+        if (na) cls += ' na';
         if (c && c.v > 1.001) cls += ' over';
         if (c) sum += c.v;
         const txt = c => c ? `${num(c.v)} j : ${c.a.join(', ')}` : 'vide';
-        const tip = diff ? `Avant : ${txt(o)}\nAprès : ${txt(c)}` : c ? txt(c) : '';
-        return `<td class="${cls}"${tip ? ` title="${esc(tip)}"` : ''}${diff ? ` data-k="${esc(k)}"` : ''}>${c ? num(c.v) : ''}</td>`;
+        const tip = (na ? 'Ressource indisponible' + (c ? ' (mais réservée)' : '') + '\n' : '') + (diff ? `Avant : ${txt(o)}\nAprès : ${txt(c)}` : c ? txt(c) : '');
+        return `<td class="${cls}"${tip ? ` title="${esc(tip)}"` : ''} data-k="${esc(k)}">${c ? num(c.v) : ''}</td>`;
       }).join('');
       all += sum;
       return tds + `<td class="recap">${total(sum)}</td>`;
@@ -977,6 +982,12 @@ $('#bValid').onclick = () => { const v = reference(); if (v) { v.validated = !v.
 $('#ref').onchange = () => { state.returns = []; save(); render(); };
 for (const el of [$('#grid'), $('#sgrid')]) el.addEventListener('click', e => {
   const k = e.target.dataset.k; if (!k) return;
+  if (e.altKey) { // Alt+clic : la ressource est indisponible ce jour-là
+    state.unavail ||= [];
+    const j = state.unavail.indexOf(k); j < 0 ? state.unavail.push(k) : state.unavail.splice(j, 1);
+    save(); renderGrid(); return;
+  }
+  if (!e.target.classList.contains('add') && !e.target.classList.contains('mod') && !e.target.classList.contains('del') && !e.target.classList.contains('ret')) return;
   const i = state.returns.indexOf(k); i < 0 ? state.returns.push(k) : state.returns.splice(i, 1);
   save(); renderGrid();
 });
