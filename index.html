@@ -167,7 +167,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 #gantt{min-width:0!important}.g-date.before{padding:0 14px 0 0!important}.g-row.ms .g-date.before{padding-right:24px!important}
 .g-date{color:#000!important}
 .g-day{text-align:center;padding-left:0!important}.g-day.off{color:#fff;background:#4b5563}
-#tabs{display:flex;align-items:flex-end;gap:6px;margin-left:auto}#zoomSeg[hidden]{display:none}#zoomSeg button{padding-left:7px;padding-right:7px}
+#tabs{display:flex;align-items:flex-end;justify-content:space-between;gap:6px;margin-left:auto}#zoomSeg[hidden]{display:none}#zoomSeg button{padding-left:7px;padding-right:7px}
 .g-week{position:absolute;top:19px;font-size:9.5px;color:#9ca3af;white-space:nowrap;padding-left:2px}
 @media (max-width:900px){#split{display:block}#left{width:100%!important;max-width:100%;resize:none;border-right:0}}
 </style>
@@ -186,7 +186,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.41 · test</span>
+  <span class="brand-ver">v0.0.42 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -1275,12 +1275,14 @@ new ResizeObserver(align).observe($('#tasks'));
 const PANEL_KEY = 'ppr.panel';
 function placeTabs() {
   const seg = $('#tabs'), head = seg.parentElement;
-  seg.style.position = seg.style.left = '';
+  seg.style.position = seg.style.left = seg.style.width = '';
   seg.style.marginLeft = 'auto';
   if (!head.offsetWidth || $('#split').dataset.panel === 'off' || matchMedia('(max-width:900px)').matches) return;
   const left = $('#right').getBoundingClientRect().left - head.getBoundingClientRect().left;
+  // Aperçu au bord gauche du volet, échelle de temps calée à son bord droit
   seg.style.position = 'absolute';
-  seg.style.left = Math.max(0, Math.min(left, head.offsetWidth - seg.offsetWidth)) + 'px';
+  seg.style.width = Math.min($('#right').offsetWidth, head.offsetWidth - Math.max(0, left)) + 'px';
+  seg.style.left = Math.max(0, left) + 'px';
 }
 for (const el of [$('#left'), $('#right')]) new ResizeObserver(placeTabs).observe(el);
 function setPanel(panel) {
