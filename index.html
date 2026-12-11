@@ -202,7 +202,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.56 · test</span>
+  <span class="brand-ver">v0.0.57 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="macro" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
@@ -1176,8 +1176,22 @@ function renderGantt() {
   const y0 = d => d.getUTCFullYear(), m0 = d => d.getUTCMonth(), date = (y, m) => new Date(Date.UTC(y, m, 1));
   paneWidth = $('#right').clientWidth || 520;
   // des premières aux dernières tâches, sur toute la largeur : juste 14 px de chaque côté pour les ronds de liaison
-  const EDGE = 14, end = addDays(max, 1), px = (paneWidth - 2 * EDGE) / ((end - min) / 864e5);
-  const from = new Date(min - EDGE / px * 864e5), to = new Date(+end + EDGE / px * 864e5);
+  const EDGE = 14, end = addDays(max, 1), nDays = (end - min) / 864e5;
+  // les titres sont toujours à droite de leur barre : la fenêtre se prolonge à droite juste assez pour que le plus long titre y tienne en entier
+  measure.font = '10.5px ' + getComputedStyle(box).fontFamily;
+  const wbs0 = numbering(list), labels = [{text: state.project + ` · ${all.progress} %`, e: all.end, pad: 18}].concat(visible().map(({t, i, sum}) => {
+    const e = sum ? summary(list, i).end : workDays(t).at(-1), pr = sum ? summary(list, i).progress : t.progress;
+    return {text: `${wbs0[i]} ${t.activity}` + (t.ms ? ` · ${frDay(e).slice(0, 5)}` : ` · ${pr} %`), e, pad: t.ms ? 28 : 18};
+  })).map(l => ({...l, w: measure.measureText(l.text).width + l.pad, gap: (max - parse(l.e)) / 864e5}));
+  let extra = 0, px = (paneWidth - 2 * EDGE) / nDays;
+  for (let k = 0; k < 12; k++) {
+    px = Math.max(0.01, (paneWidth - 2 * EDGE - extra) / nDays);
+    const need = Math.min(paneWidth * 0.5, Math.max(0, ...labels.map(l => l.w - EDGE - l.gap * px)));
+    if (Math.abs(need - extra) < 0.5) { extra = need; break; }
+    extra = need;
+  }
+  px = Math.max(0.01, (paneWidth - 2 * EDGE - extra) / nDays);
+  const from = new Date(min - EDGE / px * 864e5), to = new Date(+end + (EDGE + extra) / px * 864e5);
   const first = parse(iso(from)); // premier jour, même entamé
   const days = (to - from) / 864e5;
   span = {from, to};
@@ -1220,14 +1234,13 @@ function renderGantt() {
     bands.push(`transparent ${a}%,${color} ${a}%,${color} ${b}%,transparent ${b}%`);
   }
   box.style.setProperty('--off', bands.length ? `linear-gradient(90deg,${bands.join()})` : 'none');
-  measure.font = '10.5px ' + getComputedStyle(box).fontFamily;
   const row = (label, s, e, cls, color, zones = '', id = '', n = 0, prog = null) => {
     const ms = cls === 'ms', left = ms ? pct(addDays(parse(s), 1)) : pct(parse(s)), width = ms ? 0 : pct(addDays(parse(e), 1)) - left;
     if (ms) label += ` · ${frDay(s).slice(0, 5)}`;
     else if (prog !== null) label += ` · ${prog} %`;
     const bw = width / 100 * paneWidth, p = Math.max(0, Math.min(100, prog || 0));
     const room = measure.measureText(label).width + (ms ? 28 : 18), x = v => v / 100 * paneWidth;
-    const tag = paneWidth - x(left + width) >= room ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>`
+    const tag = paneWidth - x(left + width) >= room - 1 ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>`
       : x(left) >= room ? `<span class="g-date before" style="right:${100 - left}%">${esc(label)}</span>` : '';
     return `<div class="g-row ${cls}" data-id="${id}" style="--phase:${color}"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar${ms ? ' g-ms' : ''}" title="${esc(label)}${ms ? '' : ` : ${frDay(s)} → ${frDay(e)}`}" style="left:${left}%${ms ? '' : `;width:${width}%`}">${id && !cls ? `${prog !== null ? `<span class="g-done" style="width:${p}%"></span><span class="g-rest" style="left:${p}%"></span>` : ''}${bw >= 14 ? `<span class="g-n">${n}j</span>` : ''}<i class="g-grip l"></i><i class="g-grip r"></i>` : ''}</div>${id ? `<i class="g-handle s" style="left:${left}%" title="Relier depuis le début"></i><i class="g-handle e" style="left:${left + width}%" title="Relier depuis la fin"></i>` : ''}${tag}</div></div>`;
   };
