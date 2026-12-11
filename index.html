@@ -54,20 +54,23 @@ input[type=checkbox]:checked{background:var(--accent)}input[type=checkbox]:check
 .tg{border:0;background:none;padding:0;width:20px;flex:none;color:var(--accent)}
 button.add-end{display:block;width:100%;border:0;border-radius:0;background:none;color:var(--accent);text-align:left;padding:8px 12px;position:sticky;left:0}button.add-end:hover{background:#fff5f5}
 /* RCS : présentation du fichier Excel (colonnes figées, bandeau du mois, récap) */
-:is(#grid,#sgrid){border-collapse:separate;border-spacing:0;--wr:150px;--wt:66px;font-variant-numeric:tabular-nums}
+:is(#grid,#sgrid){border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
 :is(#grid,#sgrid) :is(td,th){box-sizing:border-box;text-align:center;border:0;border-right:1px solid #c9cdd3;border-bottom:1px solid #c9cdd3;padding:4px 2px;height:24px;background:#fff;color:#111;text-transform:none;letter-spacing:0}
 :is(#grid,#sgrid) th{border-color:#111;font-weight:700;vertical-align:bottom;white-space:nowrap}
 :is(#grid,#sgrid) .d{min-width:26px}
-:is(#grid,#sgrid) .res,:is(#grid,#sgrid) .tot{position:sticky;left:0;z-index:1;width:var(--wr);min-width:var(--wr);max-width:var(--wr);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding-left:8px}
-:is(#grid,#sgrid) .tot{width:var(--wt);min-width:var(--wt);max-width:var(--wt);text-align:center;padding-left:2px;white-space:normal;line-height:1.2}
-:is(#grid,#sgrid) .prev{left:var(--wr)}:is(#grid,#sgrid) .proj-j{left:calc(var(--wr) + var(--wt));border-right:2px solid #111}
-:is(#grid,#sgrid) th:is(.res,.tot){background:#c6e4f2;z-index:3}
+:is(#grid,#sgrid) .c{position:sticky;left:var(--l);z-index:1;width:var(--w);min-width:var(--w);max-width:var(--w);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:2px}
+:is(#grid,#sgrid) .res{text-align:left;padding-left:8px}
+:is(#grid,#sgrid) th.c{background:#c6e4f2;z-index:3;white-space:normal;line-height:1.2;vertical-align:middle;text-align:center;padding:3px 2px}
+:is(#grid,#sgrid) th.c.id{background:#f9cd45}
+:is(#grid,#sgrid) .proj-j{border-right:2px solid #111}
+:is(#grid,#sgrid).loose td.c:not(.res){position:static}
+:is(#grid,#sgrid).loose th.c:not(.res){left:auto;z-index:2}
 :is(#grid,#sgrid) th.mois{background:#ffffa6;border:2px solid #111;height:24px;vertical-align:middle;text-align:left;padding:0}
-:is(#grid,#sgrid) th.mois span{position:sticky;left:calc(var(--wr) + 2 * var(--wt) + 8px);display:inline-block;padding:0 4px}
+:is(#grid,#sgrid) th.mois span{position:sticky;left:calc(var(--fz, 150px) + 8px);display:inline-block;padding:0 4px}
 :is(#grid,#sgrid) .recap{background:#d2edcf;min-width:56px;border-left:1px solid #111;border-right:2px solid #111;font-weight:700}
 :is(#grid,#sgrid) :is(td,th).off{background:#bfbfbf}
-:is(#grid,#sgrid) input.plan{width:100%;border:1px solid transparent;border-radius:3px;background:transparent;padding:0;text-align:center;font:inherit}
-:is(#grid,#sgrid) input.plan:focus{border-color:var(--accent);background:#fff;outline:none}
+:is(#grid,#sgrid) input.rf{width:100%;border:1px solid transparent;border-radius:3px;background:transparent;padding:0;text-align:center;font:inherit}
+:is(#grid,#sgrid) input.rf:focus{border-color:var(--accent);background:#fff;outline:none}
 :is(#grid,#sgrid) td.add.add,.legend .add{background:#fff3a3}:is(#grid,#sgrid) td.mod.mod,.legend .mod{background:#ffbf80}:is(#grid,#sgrid) td.del.del,.legend .del{background:#ff9c9c}:is(#grid,#sgrid) td.ret.ret,.legend .ret{background:#9fc5ff}
 .over{font-weight:700;text-decoration:underline}
 .legend span{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600}
@@ -84,9 +87,9 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 #split:not([data-panel=rcs]) #rcsPane,#split[data-panel=rcs] #gantt{display:none}
 /* le RCS reste en vue quand le tableur défile, et défile lui-même s'il a beaucoup de ressources */
 #rcsPane{overflow:auto;max-height:calc(68vh - 2px);transform:translateY(var(--sy))}
-#grid th{position:sticky;top:0;z-index:2}#grid tr:nth-child(2) th{top:24px}#grid th:is(.res,.tot){z-index:3}
-#sgrid{--wr:104px;--wt:52px;font-size:11px}
-#sgrid th{position:sticky;top:0;z-index:2}#sgrid tr:nth-child(2) th{top:24px}#sgrid th:is(.res,.tot){z-index:3}#sgrid .d{min-width:22px}
+#grid th{position:sticky;top:0;z-index:2}#grid tr:nth-child(2) th{top:24px}
+#sgrid{font-size:11px}
+#sgrid th{position:sticky;top:0;z-index:2}#sgrid tr:nth-child(2) th{top:24px}#sgrid .d{min-width:22px}
 .gantt-head .seg{border-radius:9px 9px 0 0;padding-bottom:2px;white-space:nowrap}
 .seg{display:inline-flex;gap:2px;padding:2px;background:#e8ebef;border-radius:9px}
 .seg-label{align-self:center;padding:0 6px;color:var(--mute);font-size:11px;font-weight:700}
@@ -174,7 +177,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.32 · test</span>
+  <span class="brand-ver">v0.0.33 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -499,6 +502,16 @@ function renderVersions(keep) {
   $('#bValid').disabled = sel.value === '';
 }
 
+// colonnes du RCS, dans l'ordre du fichier Excel : clé, titre, largeur
+const RCS_COLS = [
+  ['nom', 'Nom/Prénom intervenant', 150], ['isp', 'ISP', 60], ['profil', 'Profil requis', 90], ['lot', 'Lot', 44], ['ville', 'Ville d\'intervention', 112],
+  ['irequest', 'N° iRequest', 78], ['reseau', 'N° réseau', 72], ['activite', 'N° activité<br>réseau', 76], ['prevus', 'Nb J total<br>prévus', 60], ['projetes', 'Nb J total<br>Projetés', 60]
+];
+let frozenWidth = 0; // place prise par ces colonnes
+const RCS_VARS = RCS_COLS.map(([, , w]) => { const css = `--l:${frozenWidth}px;--w:${w}px`; frozenWidth += w; return css; });
+const rcsValue = (r, key) => key === 'prevus' ? (state.planned?.[r] >= 0 ? num(state.planned[r]) : '') : state.info?.[r]?.[key] ?? '';
+const rcsCell = (i, tag, cls, html, extra = '') => `<${tag} class="c ${cls}" style="${RCS_VARS[i]}"${extra}>${html}</${tag}>`;
+
 function renderGrid() {
   const ref = reference(), now = cells(state.tasks), old = ref ? cells(ref.tasks) : null;
   const names = [...new Set([...now.keys(), ...(old ? old.keys() : [])].map(k => k.slice(0, k.lastIndexOf('|'))))].sort();
@@ -513,7 +526,8 @@ function renderGrid() {
   if (old) for (const k of new Set([...now.keys(), ...old.keys()])) if (kind(old.get(k), now.get(k))) changes++;
   $('#summary').textContent = old ? `${changes} case(s) modifiée(s) sur l'ensemble du planning` : '';
   const total = n => num(Math.round(n * 1e6) / 1e6);
-  const head = '<tr><th class="res" rowspan="2">Ressource</th><th class="tot prev" rowspan="2">Nb J total<br>prévus</th><th class="tot proj-j" rowspan="2">Nb J total<br>Projetés</th>' +
+  const cls = key => key === 'nom' ? 'res' : key === 'projetes' ? 'proj-j' : ['isp','profil','lot','ville'].includes(key) ? 'id' : 'tot';
+  const head = '<tr>' + RCS_COLS.map(([key, title], i) => rcsCell(i, 'th', cls(key) + (key === 'nom' ? ' id' : ''), title, ' rowspan="2"')).join('') +
     blocks.map(m => `<th class="mois" data-m="${m.id}" colspan="${m.days.length}"><span>${m.name}</span></th><th class="recap" rowspan="2">Récap<br>${m.short}</th>`).join('') + '</tr><tr>' +
     blocks.map(m => m.days.map(d => `<th class="d${isOff(d) ? ' off' : ''}">${String(d.getUTCDate()).padStart(2, '0')}</th>`).join('')).join('') + '</tr>';
   const rows = names.map(r => {
@@ -533,31 +547,49 @@ function renderGrid() {
       all += sum;
       return tds + `<td class="recap">${total(sum)}</td>`;
     }).join('');
-    const planned = state.planned?.[r];
-    return `<tr><td class="res" title="${esc(r)}">${esc(r)}</td><td class="tot prev"><input class="plan" data-res="${esc(r)}" inputmode="decimal" value="${planned >= 0 ? num(planned) : ''}" aria-label="Nombre de jours prévus pour ${esc(r)}"></td><td class="tot proj-j">${total(all)}</td>${body}</tr>`;
+    const fields = RCS_COLS.map(([key, title], i) => {
+      if (key === 'nom') return rcsCell(i, 'td', 'res', esc(r), ` title="${esc(r)}"`);
+      if (key === 'projetes') return rcsCell(i, 'td', 'proj-j', total(all));
+      const label = `${title.replace('<br>', ' ')} : ${r}`;
+      return rcsCell(i, 'td', cls(key), `<input class="rf" data-res="${esc(r)}" data-f="${key}" value="${esc(String(rcsValue(r, key)))}"${key === 'prevus' ? ' inputmode="decimal"' : ''} aria-label="${esc(label)}">`);
+    }).join('');
+    return `<tr>${fields}${body}</tr>`;
   }).join('');
   $('#grid').innerHTML = $('#sgrid').innerHTML = head + rows;
   showMonth();
 }
-// garde la position de l'ascenseur ; au premier affichage, se place sur le mois en cours
+// garde la position de l'ascenseur. S'il y a la place, les colonnes sont figées et on ouvre sur le mois en cours ;
+// sinon seul le nom reste figé et on ouvre sur les colonnes, à gauche
 const scrolled = new Map();
 function showMonth() {
   for (const table of [$('#grid'), $('#sgrid')]) {
-    const box = table.parentElement, th = table.querySelector(`th[data-m="${month}"]`), last = table.querySelector('th.proj-j');
+    const box = table.parentElement, th = table.querySelector(`th[data-m="${month}"]`);
     if (!th || !box.offsetWidth) continue;
+    const loose = box.clientWidth < frozenWidth + 200;
+    table.classList.toggle('loose', loose);
+    table.style.setProperty('--fz', (loose ? RCS_COLS[0][2] : frozenWidth) + 'px');
     if (scrolled.has(box)) box.scrollLeft = scrolled.get(box);
-    else box.scrollLeft += th.getBoundingClientRect().left - last.getBoundingClientRect().right;
-    scrolled.set(box, box.scrollLeft);
+    else if (!loose) box.scrollLeft += th.getBoundingClientRect().left - table.querySelector('th.proj-j').getBoundingClientRect().right;
+    if (box.scrollLeft) scrolled.set(box, box.scrollLeft);
   }
 }
 for (const el of [$('#grid'), $('#sgrid')]) {
   el.parentElement.addEventListener('scroll', e => { const box = e.currentTarget; if (box.offsetWidth) scrolled.set(box, box.scrollLeft); }, {passive: true});
+  new ResizeObserver(showMonth).observe(el.parentElement);
   el.addEventListener('change', e => {
-    if (!e.target.matches('input.plan')) return;
-    const v = number(e.target.value.replace(/j\s*$/i, ''));
-    state.planned ||= {};
-    if (v >= 0) state.planned[e.target.dataset.res] = v; else delete state.planned[e.target.dataset.res];
-    save(); renderGrid();
+    if (!e.target.matches('input.rf')) return;
+    const {res, f} = e.target.dataset;
+    if (f === 'prevus') {
+      const v = number(e.target.value.replace(/j\s*$/i, ''));
+      state.planned ||= {};
+      if (v >= 0) state.planned[res] = v; else delete state.planned[res];
+    } else {
+      state.info ||= {};
+      (state.info[res] ||= {})[f] = e.target.value.trim();
+    }
+    save();
+    // pas de nouveau rendu : le curseur passe à la case suivante
+    for (const input of document.querySelectorAll(`input.rf[data-f="${f}"]`)) if (input.dataset.res === res) input.value = rcsValue(res, f);
   });
 }
 function render(keep) { renderTasks(); renderVersions(keep); renderGrid(); renderGantt(); }
@@ -893,8 +925,13 @@ $('#bCsv').onclick = () => {
   for (let d = new Date(Date.UTC(y[0], 0, 1)); d.getUTCFullYear() <= y.at(-1); d = addDays(d, 1)) days.push(iso(d));
   const q = s => { s = String(s); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
   const names = [...new Set(state.tasks.filter(t => !t.ms).map(t => t.resource).filter(r => String(r).trim()))].sort();
-  const rows = [['Ressource', ...days.map(d => d.split('-').reverse().join('/'))].join(';'),
-    ...names.map(r => [q(r), ...days.map(d => { const c = now.get(r + '|' + d); return c ? num(c.v) : ''; })].join(';'))];
+  const text = s => s.replace('<br>', ' ');
+  const rows = [[...RCS_COLS.map(c => q(text(c[1]))), ...days.map(d => d.split('-').reverse().join('/'))].join(';'),
+    ...names.map(r => {
+      const placed = [...now].filter(([k]) => k.slice(0, k.lastIndexOf('|')) === r).reduce((n, [, c]) => n + c.v, 0);
+      const fields = RCS_COLS.map(([key]) => key === 'nom' ? q(r) : key === 'projetes' ? num(Math.round(placed * 1e6) / 1e6) : key === 'prevus' ? rcsValue(r, key) : q(rcsValue(r, key)));
+      return [...fields, ...days.map(d => { const c = now.get(r + '|' + d); return c ? num(c.v) : ''; })].join(';');
+    })];
   download(`RCS_${iso(new Date())}.csv`, '﻿' + rows.join('\r\n'), 'text/csv;charset=utf-8');
 };
 $('#bJson').onclick = () => download(`PPR_${iso(new Date())}.json`, JSON.stringify(state, null, 1), 'application/json');
