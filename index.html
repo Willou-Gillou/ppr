@@ -162,6 +162,10 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .g-date{position:absolute;top:calc(50% - 7px);padding-left:16px;color:#6b7280;white-space:nowrap}
 .g-axis{position:relative;z-index:4;background:#111827;color:#fff;border:0;transform:translateY(var(--sy))}
 .g-month{position:absolute;top:3px;padding-left:4px;border-left:1px solid #4b5563;font-weight:700;white-space:nowrap}
+#gantt .g-row:not(.g-axis) .g-track{background-image:var(--off)}
+#gantt{--we:#e9ebee;--ferie:#c5cad2}
+.g-day{text-align:center;padding-left:0!important}.g-day.off{color:#fff;background:#4b5563}
+#tabs{display:flex;align-items:flex-end;gap:6px;margin-left:auto}#zoomSeg[hidden]{display:none}#zoomSeg button{padding-left:7px;padding-right:7px}
 .g-week{position:absolute;top:19px;font-size:9.5px;color:#9ca3af;white-space:nowrap;padding-left:2px}
 @media (max-width:900px){#split{display:block}#left{width:100%!important;max-width:100%;resize:none;border-right:0}}
 </style>
@@ -180,16 +184,21 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.38 · test</span>
+  <span class="brand-ver">v0.0.39 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
 
 <section class="view" id="v-table">
   <div class="gantt-head"><h2>Tâches et affectations</h2>
+  <div id="tabs">
   <span class="seg" id="panelSeg" role="group" aria-label="Aperçu à droite du tableur"><span class="seg-label">Aperçu</span>
     <button data-panel="gantt">Gantt</button><button data-panel="rcs">RCS</button><button data-panel="off">Masqué</button>
   </span>
+  <span class="seg" id="zoomSeg" role="group" aria-label="Échelle de temps du Gantt">
+    <button data-zoom="jour">Jour</button><button data-zoom="semaine">Semaine</button><button data-zoom="mois">Mois</button><button data-zoom="trimestre">Trim.</button><button data-zoom="annee">Année</button>
+  </span>
+  </div>
   </div>
   <div id="split">
     <div id="left"><table id="tasks"></table>
@@ -512,8 +521,8 @@ const RCS_COLS = [
 ];
 // les colonnes de ISP à N° activité réseau se replient toutes ensemble
 const FOLD_KEYS = ['isp', 'profil', 'lot', 'ville', 'irequest', 'reseau', 'activite'], FOLD_STORE = 'ppr.fold';
-let folded = false, frozenWidth = 0, RCS_VARS = []; // place prise par les colonnes affichées
-try { folded = localStorage.getItem(FOLD_STORE) === '1'; } catch (e) {}
+let folded = true, frozenWidth = 0, RCS_VARS = []; // place prise par les colonnes affichées
+try { folded = localStorage.getItem(FOLD_STORE) !== '0'; } catch (e) {}
 function layout() {
   frozenWidth = 0;
   RCS_VARS = RCS_COLS.map(([key, , w]) => {
@@ -1014,30 +1023,67 @@ document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
 
 // --- Aperçu Gantt à droite du tableur : même hiérarchie ---
 let span = null; // période affichée par le Gantt
+// échelle de temps du Gantt : pixels par jour calendaire
+const ZOOM = {jour: 26, semaine: 10, mois: 4, trimestre: 1.6, annee: .6}, ZOOM_STORE = 'ppr.zoom';
+let zoom = 'semaine', paneWidth = 0;
+try { zoom = localStorage.getItem(ZOOM_STORE) || zoom; } catch (e) {}
+if (!ZOOM[zoom]) zoom = 'semaine';
+
 function renderGantt() {
   const box = $('#gantt'), list = state.tasks;
   if (!list.length) { box.textContent = 'Aucune tâche.'; return; }
   const all = summary([{level:0}, ...list], 0);
   const min = parse(all.start), max = parse(all.end);
-  const begin = addDays(min, -4), from = addDays(begin, -((begin.getUTCDay() + 6) % 7)); // un lundi
-  const to = new Date(Math.max(+addDays(max, 12), +addDays(from, 28))); // marge pour allonger ou décaler à la souris
+  const px = ZOOM[zoom], y0 = d => d.getUTCFullYear(), m0 = d => d.getUTCMonth(), date = (y, m) => new Date(Date.UTC(y, m, 1));
+  const begin = addDays(min, -4);
+  const from = zoom === 'mois' ? date(y0(begin), m0(begin)) : zoom === 'trimestre' ? date(y0(begin), m0(begin) - m0(begin) % 3)
+    : zoom === 'annee' ? date(y0(begin), 0) : addDays(begin, -((begin.getUTCDay() + 6) % 7)); // un lundi
+  paneWidth = $('#right').clientWidth || 520;
+  // marge pour allonger ou décaler à la souris, et au moins la largeur du volet
+  const to = new Date(Math.max(+addDays(max, 12), +addDays(from, Math.max(28, Math.ceil(paneWidth / px)))));
   const days = (to - from) / 864e5;
-  box.style.setProperty('--w', days * 10 + 'px'); // 10 px par jour au moins : le Gantt défile si besoin
+  box.style.setProperty('--w', Math.floor(days * px) + 'px');
   span = {from, to};
   const pct = d => (d - from) / (to - from) * 100;
+  const text = (d, options) => d.toLocaleDateString('fr-FR', {...options, timeZone:'UTC'});
   let axis = '';
-  const nextMonth = d => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
-  for (let d = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), 1)); d < to; d = nextMonth(d))
-    if (nextMonth(d) - from >= 6 * 864e5) axis += `<span class="g-month" style="left:${Math.max(0, pct(d))}%">${d.toLocaleDateString('fr-FR', {month:'short', year:'2-digit', timeZone:'UTC'})}</span>`;
-  // numéros de semaine ISO, tant que le projet reste assez court pour les lire
-  if ((to - from) / 864e5 <= 200) for (let d = addDays(from, (8 - from.getUTCDay()) % 7); d < to; d = addDays(d, 7)) {
-    const th = addDays(d, 3), week = Math.floor((th - Date.UTC(th.getUTCFullYear(), 0, 1)) / 6048e5) + 1;
-    axis += `<span class="g-week" style="left:${pct(d)}%">S${week}</span>`;
+  // une ligne de l'axe : un libellé par période commencée avant la fin, s'il reste la place de le lire
+  const line = (cls, start, next, label, room) => {
+    for (let d = start; d < to; d = next(d))
+      if ((next(d) - Math.max(d, from)) / 864e5 * px >= room) axis += `<span class="${cls}" style="left:${Math.max(0, pct(d))}%">${label(d)}</span>`;
+  };
+  const nextMonth = d => date(y0(d), m0(d) + 1), nextQuarter = d => date(y0(d), m0(d) + 3), nextYear = d => date(y0(d) + 1, 0);
+  const month = date(y0(from), m0(from)), year = date(y0(from), 0);
+  if (zoom === 'jour') {
+    line('g-month', month, nextMonth, d => text(d, {month:'long', year:'numeric'}), 90);
+    for (let d = from; d < to; d = addDays(d, 1))
+      axis += `<span class="g-week g-day${isOff(d) ? ' off' : ''}" style="left:${pct(d)}%;width:${100 / days}%">${d.getUTCDate()}</span>`;
+  } else if (zoom === 'semaine') {
+    line('g-month', month, nextMonth, d => text(d, {month:'short', year:'2-digit'}), 55);
+    for (let d = from; d < to; d = addDays(d, 7)) {
+      const th = addDays(d, 3), week = Math.floor((th - Date.UTC(y0(th), 0, 1)) / 6048e5) + 1;
+      axis += `<span class="g-week" style="left:${pct(d)}%">S${week}</span>`;
+    }
+  } else if (zoom === 'mois') {
+    line('g-month', year, nextYear, y0, 40);
+    line('g-week', month, nextMonth, d => text(d, {month:'short'}), 30);
+  } else if (zoom === 'trimestre') {
+    line('g-month', year, nextYear, y0, 40);
+    line('g-week', date(y0(from), m0(from) - m0(from) % 3), nextQuarter, d => 'T' + (m0(d) / 3 + 1), 24);
+  } else line('g-month', year, nextYear, y0, 34);
+  // week-ends en gris, jours fériés en gris foncé (illisible au-delà de l'échelle mois)
+  const bands = [];
+  if (px >= ZOOM.mois) for (let d = from; d < to; d = addDays(d, 1)) {
+    const color = holidays(y0(d)).has(iso(d)) ? 'var(--ferie)' : d.getUTCDay() % 6 === 0 ? 'var(--we)' : '';
+    if (!color) continue;
+    const a = pct(d).toFixed(4), b = pct(addDays(d, 1)).toFixed(4);
+    bands.push(`transparent ${a}%,${color} ${a}%,${color} ${b}%,transparent ${b}%`);
   }
+  box.style.setProperty('--off', bands.length ? `linear-gradient(90deg,${bands.join()})` : 'none');
   const row = (label, s, e, cls, color, zones = '', id = '', n = 0) => {
     const ms = cls === 'ms', left = ms ? pct(addDays(parse(s), 1)) : pct(parse(s)), width = ms ? 0 : pct(addDays(parse(e), 1)) - left;
     if (ms) label += ` · ${frDay(s).slice(0, 5)}`;
-    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:${color}"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar${ms ? ' g-ms' : ''}" title="${esc(label)}${ms ? '' : ` : ${frDay(s)} → ${frDay(e)}`}" style="left:${left}%${ms ? '' : `;width:${width}%`}">${id && !cls ? `<span class="g-n">${n}j</span><i class="g-grip l"></i><i class="g-grip r"></i>` : ''}</div>${id ? `<i class="g-handle s" style="left:${left}%" title="Relier depuis le début"></i><i class="g-handle e" style="left:${left + width}%" title="Relier depuis la fin"></i>` : ''}${left + width < 80 ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>` : ''}</div></div>`;
+    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:${color}"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar${ms ? ' g-ms' : ''}" title="${esc(label)}${ms ? '' : ` : ${frDay(s)} → ${frDay(e)}`}" style="left:${left}%${ms ? '' : `;width:${width}%`}">${id && !cls ? `${n * ZOOM[zoom] * 1.4 >= 14 ? `<span class="g-n">${n}j</span>` : ''}<i class="g-grip l"></i><i class="g-grip r"></i>` : ''}</div>${id ? `<i class="g-handle s" style="left:${left}%" title="Relier depuis le début"></i><i class="g-handle e" style="left:${left + width}%" title="Relier depuis la fin"></i>` : ''}${left + width < 80 ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>` : ''}</div></div>`;
   };
   const wbs = numbering(list), color = phaseColors(list), parents = [];
   box.innerHTML = `<div class="g-row g-axis"><div class="g-name">Tâche</div><div class="g-track">${axis}</div></div>` +
@@ -1220,7 +1266,7 @@ new ResizeObserver(align).observe($('#tasks'));
 // un seul volet à droite du tableur : Gantt, RCS ou rien ; son onglet commence à son bord gauche
 const PANEL_KEY = 'ppr.panel';
 function placeTabs() {
-  const seg = $('#panelSeg'), head = seg.parentElement;
+  const seg = $('#tabs'), head = seg.parentElement;
   seg.style.position = seg.style.left = '';
   seg.style.marginLeft = 'auto';
   if (!head.offsetWidth || $('#split').dataset.panel === 'off' || matchMedia('(max-width:900px)').matches) return;
@@ -1234,12 +1280,23 @@ function setPanel(panel) {
   $('#split').dataset.panel = panel;
   for (const el of [$('#split'), $('#left'), $('#right')]) { el.scrollTop = 0; el.scrollLeft = 0; el.style.removeProperty('--sy'); }
   document.querySelectorAll('button[data-panel]').forEach(b => b.setAttribute('aria-pressed', b.dataset.panel === panel));
+  $('#zoomSeg').hidden = panel !== 'gantt';
   placeTabs();
   showMonth();
   try { localStorage.setItem(PANEL_KEY, panel); } catch (e) {}
   align();
 }
 document.querySelectorAll('button[data-panel]').forEach(b => b.onclick = () => setPanel(b.dataset.panel));
+function setZoom(next) {
+  zoom = next;
+  try { localStorage.setItem(ZOOM_STORE, zoom); } catch (e) {}
+  document.querySelectorAll('button[data-zoom]').forEach(b => b.setAttribute('aria-pressed', b.dataset.zoom === zoom));
+  $('#right').scrollLeft = 0;
+  renderGantt();
+}
+document.querySelectorAll('button[data-zoom]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.zoom === zoom); b.onclick = () => setZoom(b.dataset.zoom); });
+// volet élargi (séparateur ou fenêtre) : l'axe est prolongé jusqu'au bord
+new ResizeObserver(() => { const w = $('#right').clientWidth; if (w && w !== paneWidth && $('#split').dataset.panel === 'gantt') renderGantt(); }).observe($('#right'));
 
 // --- Import d'un Cost Model (.xlsx ou .csv), lu dans le navigateur ---
 async function unzip(buf) {
