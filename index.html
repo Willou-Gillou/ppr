@@ -165,7 +165,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 #gantt .g-row:not(.g-axis) .g-track{background-image:var(--off)}
 #gantt{--we:#e9ebee;--ferie:#c5cad2}
 #gantt{min-width:0!important}.g-date.before{padding:0 14px 0 0!important}.g-row.ms .g-date.before{padding-right:24px!important}
-.g-date{color:#111827!important}
+.g-date{color:#000!important}
 .g-day{text-align:center;padding-left:0!important}.g-day.off{color:#fff;background:#4b5563}
 #tabs{display:flex;align-items:flex-end;gap:6px;margin-left:auto}#zoomSeg[hidden]{display:none}#zoomSeg button{padding-left:7px;padding-right:7px}
 .g-week{position:absolute;top:19px;font-size:9.5px;color:#9ca3af;white-space:nowrap;padding-left:2px}
@@ -186,7 +186,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.40 · test</span>
+  <span class="brand-ver">v0.0.41 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -1091,7 +1091,7 @@ function renderGantt() {
     const room = measure.measureText(label).width + (ms ? 28 : 18), x = v => v / 100 * paneWidth;
     const tag = paneWidth - x(left + width) >= room ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>`
       : x(left) >= room ? `<span class="g-date before" style="right:${100 - left}%">${esc(label)}</span>` : '';
-    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:#111827"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar${ms ? ' g-ms' : ''}" title="${esc(label)}${ms ? '' : ` : ${frDay(s)} → ${frDay(e)}`}" style="left:${left}%${ms ? '' : `;width:${width}%`}">${id && !cls ? `${n * px * 1.4 >= 14 ? `<span class="g-n">${n}j</span>` : ''}<i class="g-grip l"></i><i class="g-grip r"></i>` : ''}</div>${id ? `<i class="g-handle s" style="left:${left}%" title="Relier depuis le début"></i><i class="g-handle e" style="left:${left + width}%" title="Relier depuis la fin"></i>` : ''}${tag}</div></div>`;
+    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:${color}"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar${ms ? ' g-ms' : ''}" title="${esc(label)}${ms ? '' : ` : ${frDay(s)} → ${frDay(e)}`}" style="left:${left}%${ms ? '' : `;width:${width}%`}">${id && !cls ? `${n * px * 1.4 >= 14 ? `<span class="g-n">${n}j</span>` : ''}<i class="g-grip l"></i><i class="g-grip r"></i>` : ''}</div>${id ? `<i class="g-handle s" style="left:${left}%" title="Relier depuis le début"></i><i class="g-handle e" style="left:${left + width}%" title="Relier depuis la fin"></i>` : ''}${tag}</div></div>`;
   };
   const wbs = numbering(list), color = phaseColors(list), parents = [];
   box.innerHTML = `<div class="g-row g-axis"><div class="g-name">Tâche</div><div class="g-track">${axis}</div></div>` +
