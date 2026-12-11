@@ -130,7 +130,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 #tasks input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;width:13px;height:13px;border-radius:0;accent-color:#217346}
 #tasks input[type=checkbox]::before{content:none}
 #tasks .proj td{height:28px}
-#tasks tr:not(.proj) td:is(:nth-child(6),:nth-child(10),:nth-child(11)),#tasks tr:not(.proj) td:is(:nth-child(6),:nth-child(10),:nth-child(11)) input{text-align:center}
+#tasks tr:not(.proj) td:is(:nth-child(6),:nth-child(8),:nth-child(9)),#tasks tr:not(.proj) td:is(:nth-child(6),:nth-child(8),:nth-child(9)) input{text-align:center}
 #tasks input[type=number]{appearance:textfield;-moz-appearance:textfield}#tasks input[type=number]::-webkit-inner-spin-button{display:none}
 .dt{display:flex;align-items:center;position:relative}
 #tasks td:has(>.dt){padding:0}#tasks td .dt input[data-f=start]{width:90px;flex:1}
@@ -177,7 +177,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.34 · test</span>
+  <span class="brand-ver">v0.0.35 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -198,7 +198,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     </div>
   </div>
   <div class="lk-legend" aria-label="Couleurs des liaisons"><span class="lk-FD">FD : fin → début</span><span class="lk-DD">DD : début → début</span><span class="lk-FF">FF : fin → fin</span></div>
-  <p class="mute">Une tâche de 0 j est un jalon. Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond du début ou de la fin d'une barre vers le début ou la fin d'une autre. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Clic sur une ligne pour la sélectionner (Cmd/Ctrl+clic pour en ajouter, Maj+clic pour une plage), Cmd/Ctrl+Suppr la retire. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée et les flèches passent d'une case à l'autre, comme dans Excel. La charge est un total en jours, réparti sur la durée sans pouvoir la dépasser. Maj+Entrée dans le nom d'une tâche ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
+  <p class="mute">Une tâche de 0 j est un jalon. Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond du début ou de la fin d'une barre vers le début ou la fin d'une autre. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Clic sur une ligne pour la sélectionner (Cmd/Ctrl+clic pour en ajouter, Maj+clic pour une plage), Cmd/Ctrl+Suppr la retire. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée et les flèches passent d'une case à l'autre, comme dans Excel. L'effort est un total en jours, réparti sur la durée sans pouvoir la dépasser. Maj+Entrée dans le nom d'une tâche ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
 </section>
 
 <section class="view" id="v-macro" hidden>
@@ -469,7 +469,7 @@ function renderTasks() {
   const field = (t, f, type, extra = '') => `<input data-id="${t.id}" data-f="${f}" type="${type}" value="${esc(t[f])}" ${extra}>`;
   rendering = true;
   const wbs = numbering(state.tasks), color = phaseColors(state.tasks);
-  $('#tasks').innerHTML = '<tr><th></th><th>N°</th><th>Nom de la tâche</th><th>Ressource</th><th>Début</th><th>Durée (j)</th><th>Fin</th><th>Prédécesseurs</th><th>Successeurs</th><th>Charge (j)</th><th>Suivi %</th></tr>' +
+  $('#tasks').innerHTML = '<tr><th></th><th>N°</th><th>Nom de la tâche</th><th>Ressource</th><th>Début</th><th>Durée (j)</th><th>Fin</th><th>Effort (j)</th><th>Progression %</th><th>Prédécesseurs</th><th>Successeurs</th></tr>' +
     `<tr class="proj"><td></td><td>0</td><td colspan="9"><input id="project" value="${esc(state.project)}" aria-label="Nom du projet"></td></tr>` +
     visible().map(({t, i, sum}) => {
       const name = `<div class="act" style="padding-left:${t.level * 16}px">${sum
@@ -482,13 +482,13 @@ function renderTasks() {
       const links = lk('preds', preds, 'Prédécesseurs') + lk('succs', succs, 'Successeurs');
       if (sum) {
         const x = summary(state.tasks, i);
-        return `<tr class="sum${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td></td><td>${frDay(x.start)}</td><td>${x.days}</td><td>${frDay(x.end)}</td>${links}<td>${num(x.load)}</td><td>${x.progress}</td></tr>`;
+        return `<tr class="sum${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td></td><td>${frDay(x.start)}</td><td>${x.days}</td><td>${frDay(x.end)}</td><td>${num(x.load)}</td><td>${x.progress}</td>${links}</tr>`;
       }
       return `<tr class="${t.ms ? 'ms' : ''}${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td>${field(t,'resource','text')}</td>
       <td><div class="dt"><input data-id="${t.id}" data-f="start" value="${frDay(t.start)}" inputmode="numeric" placeholder="JJ/MM/AAAA" aria-label="Début"><button class="cal" data-cal="${t.id}" tabindex="-1" title="Choisir dans le calendrier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4"/></svg></button><input type="date" class="pick" data-pick="${t.id}" value="${t.start}" tabindex="-1" aria-hidden="true"></div></td><td>${field(t.ms ? {...t, days: 0} : t,'days','number','min="0" max="366" title="0 = jalon"')}</td>
-      <td>${frDay(workDays(t).at(-1))}</td>${links}
-      <td>${t.ms ? '—' : `<input class="ld" data-id="${t.id}" data-f="load" inputmode="decimal" value="${num(t.days * t.load)}" aria-label="Charge en jours">`}</td>
-      <td>${field(t,'progress','number','min="0" max="100"')}</td></tr>`;
+      <td>${frDay(workDays(t).at(-1))}</td>
+      <td>${t.ms ? '—' : `<input class="ld" data-id="${t.id}" data-f="load" inputmode="decimal" value="${num(t.days * t.load)}" aria-label="Effort en jours">`}</td>
+      <td>${field(t,'progress','number','min="0" max="100"')}</td>${links}</tr>`;
     }).join('');
   rendering = false;
 }
@@ -648,7 +648,7 @@ function applyField(el) {
   else if (f === 'load') {
     const v = number(el.value.replace(/j\s*$/i, ''));
     if (v >= 0) {
-      if (v > t.days) alert(`La charge ne peut pas dépasser la durée de la tâche (${t.days} j).`);
+      if (v > t.days) alert(`L'effort ne peut pas dépasser la durée de la tâche (${t.days} j).`);
       t.load = Math.min(v, t.days) / t.days; // réparti également sur les jours de la tâche
     }
   }
@@ -799,7 +799,7 @@ $('#tasks').addEventListener('keydown', e => {
 });
 
 // clavier façon Excel : Entrée et flèches passent d'une cellule à l'autre
-const COLS = ['activity', 'resource', 'start', 'days', 'preds', 'succs', 'load', 'progress'];
+const COLS = ['activity', 'resource', 'start', 'days', 'load', 'progress', 'preds', 'succs'];
 function goCell(el, dRow, dCol) {
   const rows = [...$('#tasks').querySelectorAll('tr[data-row]')];
   let r = rows.indexOf(el.closest('tr')), c = COLS.indexOf(el.dataset.f), next = null;
@@ -1239,7 +1239,7 @@ function readCsv(str) {
 }
 const FIELDS = [
   ['phase', 'Phase (tâche mère)', /phase|lot|étape/i], ['activity', 'Activité *', /activit|tâche|tache|libell|description|prestation/i],
-  ['resource', 'Ressource / profil', /ressource|resource|profil|intervenant/i], ['total', 'Charge totale (j)', /jours|charge|j\/h|\bjh\b|quantit|effort/i],
+  ['resource', 'Ressource / profil', /ressource|resource|profil|intervenant/i], ['total', 'Effort total (j)', /jours|charge|j\/h|\bjh\b|quantit|effort/i],
   ['start', 'Date de début', /d[ée]but|start/i]
 ];
 let book = [];
@@ -1304,7 +1304,7 @@ $('#doImp').onclick = () => {
   if ($('#replace').checked) { state.tasks = []; selected.clear(); }
   state.tasks.push(...nest(res.tasks.map(t => ({id: state.next++, ...t})), () => state.next++));
   $('#imp').close(); commit();
-  alert(`${res.tasks.length} ligne(s) importée(s), ${res.skipped} ignorée(s) (sans activité ou sans charge).`);
+  alert(`${res.tasks.length} ligne(s) importée(s), ${res.skipped} ignorée(s) (sans activité ou sans effort).`);
 };
 let panel; try { panel = localStorage.getItem(PANEL_KEY); } catch (e) {}
 setPanel(panel);
