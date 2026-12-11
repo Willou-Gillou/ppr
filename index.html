@@ -177,7 +177,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.33 · test</span>
+  <span class="brand-ver">v0.0.34 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -324,7 +324,7 @@ function valid(s) {
       && (t.delay === undefined || (Number.isInteger(t.delay) && t.delay >= 0 && t.delay <= 2000))
       && (t.preds === undefined || (Array.isArray(t.preds) && t.preds.every(l => l && Number.isInteger(l.id) && TYPES.includes(l.type) && Number.isInteger(l.lag) && Math.abs(l.lag) <= 999)))));
 }
-let state = demo(), month = iso(new Date()).slice(0, 7);
+let state = demo(), firstMonth = '';
 try { const s = migrate(JSON.parse(localStorage.getItem(KEY))); if (valid(s)) state = s; } catch (e) {}
 // historique : les états précédents de la session ; réduire ou développer n'en crée pas
 const undoStack = [], redoStack = [];
@@ -515,8 +515,8 @@ const rcsCell = (i, tag, cls, html, extra = '') => `<${tag} class="c ${cls}" sty
 function renderGrid() {
   const ref = reference(), now = cells(state.tasks), old = ref ? cells(ref.tasks) : null;
   const names = [...new Set([...now.keys(), ...(old ? old.keys() : [])].map(k => k.slice(0, k.lastIndexOf('|'))))].sort();
-  const months = years(state.tasks, ref ? ref.tasks : []).flatMap(y => Array.from({length:12}, (_, i) => new Date(Date.UTC(y, i, 1))));
-  if (!months.some(d => iso(d).startsWith(month))) month = iso(months[0]).slice(0, 7);
+  const months = rcsMonths(state.tasks, ref ? ref.tasks : []);
+  if (iso(months[0]) !== firstMonth) { firstMonth = iso(months[0]); scrolled.clear(); } // nouveau début : retour à gauche
   const blocks = months.map(m => {
     const id = iso(m).slice(0, 7), days = [];
     for (let d = m; iso(d).startsWith(id); d = addDays(d, 1)) days.push(d);
@@ -558,19 +558,16 @@ function renderGrid() {
   $('#grid').innerHTML = $('#sgrid').innerHTML = head + rows;
   showMonth();
 }
-// garde la position de l'ascenseur. S'il y a la place, les colonnes sont figées et on ouvre sur le mois en cours ;
-// sinon seul le nom reste figé et on ouvre sur les colonnes, à gauche
+// colonnes figées s'il reste de la place pour les jours, sinon seul le nom ; la position de l'ascenseur est gardée
 const scrolled = new Map();
 function showMonth() {
   for (const table of [$('#grid'), $('#sgrid')]) {
-    const box = table.parentElement, th = table.querySelector(`th[data-m="${month}"]`);
-    if (!th || !box.offsetWidth) continue;
+    const box = table.parentElement;
+    if (!box.offsetWidth) continue;
     const loose = box.clientWidth < frozenWidth + 200;
     table.classList.toggle('loose', loose);
     table.style.setProperty('--fz', (loose ? RCS_COLS[0][2] : frozenWidth) + 'px');
-    if (scrolled.has(box)) box.scrollLeft = scrolled.get(box);
-    else if (!loose) box.scrollLeft += th.getBoundingClientRect().left - table.querySelector('th.proj-j').getBoundingClientRect().right;
-    if (box.scrollLeft) scrolled.set(box, box.scrollLeft);
+    box.scrollLeft = scrolled.get(box) || 0;
   }
 }
 for (const el of [$('#grid'), $('#sgrid')]) {
@@ -908,11 +905,13 @@ for (const el of [$('#grid'), $('#sgrid')]) el.addEventListener('click', e => {
   const i = state.returns.indexOf(k); i < 0 ? state.returns.push(k) : state.returns.splice(i, 1);
   save(); renderGrid();
 });
-// années couvertes par les tâches (et la version comparée), au minimum l'année en cours
-function years(...lists) {
-  const y = lists.flatMap(leaves).flatMap(t => { const d = workDays(t); return [+d[0].slice(0, 4), +d.at(-1).slice(0, 4)]; });
-  const cur = new Date().getUTCFullYear(), min = Math.min(cur, ...y), max = Math.max(cur, ...y);
-  return Array.from({length: max - min + 1}, (_, i) => min + i);
+// mois du RCS : de celui de la première date (tâches et version comparée) à décembre de la dernière année
+function rcsMonths(...lists) {
+  const dates = lists.flatMap(leaves).flatMap(t => { const d = workDays(t); return [d[0], d.at(-1)]; }).sort();
+  const first = (dates[0] || iso(new Date())).slice(0, 7), last = (dates.at(-1) || first).slice(0, 4) + '-12';
+  const months = [];
+  for (let d = parse(first + '-01'); iso(d).slice(0, 7) <= last; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))) months.push(d);
+  return months;
 }
 function download(name, text, type) {
   const a = document.createElement('a');
@@ -921,8 +920,8 @@ function download(name, text, type) {
 }
 $('#bCsv').onclick = () => {
   const now = cells(state.tasks), days = [];
-  const y = years(state.tasks);
-  for (let d = new Date(Date.UTC(y[0], 0, 1)); d.getUTCFullYear() <= y.at(-1); d = addDays(d, 1)) days.push(iso(d));
+  const months = rcsMonths(state.tasks), end = Date.UTC(months.at(-1).getUTCFullYear(), 11, 31);
+  for (let d = months[0]; d <= end; d = addDays(d, 1)) days.push(iso(d));
   const q = s => { s = String(s); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
   const names = [...new Set(state.tasks.filter(t => !t.ms).map(t => t.resource).filter(r => String(r).trim()))].sort();
   const text = s => s.replace('<br>', ' ');
