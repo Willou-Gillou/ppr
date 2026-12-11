@@ -65,13 +65,11 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 /* le choix de position est un onglet accroché au-dessus du Gantt */
 .gantt-head{position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 10px;min-height:32px}
 .gantt-head h2{align-self:center;margin:0 8px 0 0}
-#work{display:flex;align-items:flex-start;gap:0}#work>#split{flex:1;min-width:0}
-#rcsPane{flex:none;width:40%;max-height:68vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-left:6px}
-#work[data-rcs=off] #rcsPane{display:none}
-#work[data-rcs=top]{flex-direction:column;align-items:stretch}
-#work[data-rcs=top] #rcsPane{order:-1;width:auto;max-height:34vh;margin:0 0 6px}
-.rcs-bar{position:sticky;left:0;padding:4px 8px;font-size:12px}
-#sgrid th{position:static}#sgrid td,#sgrid th{min-width:22px;padding:3px 2px;font-size:11px}#sgrid .res{min-width:96px;padding-left:8px}
+#split:not([data-panel=rcs]) #rcsPane,#split[data-panel=rcs] #gantt{display:none}
+/* le RCS reste en vue quand le tableur défile, et défile lui-même s'il a beaucoup de ressources */
+#rcsPane{overflow:auto;max-height:calc(68vh - 2px);transform:translateY(var(--sy))}
+.rcs-bar{position:sticky;left:0;top:0;z-index:4;background:#fff;height:36px;box-sizing:border-box;padding:5px 8px;font-size:12px}
+#sgrid th{position:sticky;top:36px;z-index:2}#sgrid th.res{z-index:3}#sgrid td,#sgrid th{min-width:22px;padding:3px 2px;font-size:11px}#sgrid .res{min-width:96px;padding-left:8px}
 .gantt-head .seg{border-radius:9px 9px 0 0;padding-bottom:2px;white-space:nowrap}
 .seg{display:inline-flex;gap:2px;padding:2px;background:#e8ebef;border-radius:9px}
 .seg-label{align-self:center;padding:0 6px;color:var(--mute);font-size:11px;font-weight:700}
@@ -86,7 +84,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .lk-FD{--lk:#374151}.lk-DD{--lk:#7c3aed}.lk-FF{--lk:#d97706}
 .lk-legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 0;font-size:11.5px;color:#4b5563}
 .lk-legend span::before{content:"";display:inline-block;width:18px;height:3px;margin-right:6px;vertical-align:middle;background:var(--lk)}
-#split[data-pos=off]~.lk-legend{display:none}
+#split:not([data-panel=gantt])~.lk-legend{display:none}
 .g-links .hit{stroke:transparent;stroke-width:9;pointer-events:stroke;cursor:pointer}.g-links .hit:hover{stroke:rgba(192,57,43,.35)}
 .g-links .temp{stroke:var(--lk,var(--accent));stroke-dasharray:5 4}
 .g-links .aim{fill:var(--lk);stroke:#fff;stroke-width:2}
@@ -126,16 +124,10 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 @media (hover:none){.g-handle{opacity:1}}
 .g-tip{position:fixed;z-index:20;pointer-events:none;background:#111827;color:#fff;font-size:11px;padding:4px 8px;border-radius:6px;white-space:nowrap}
 #tasks td input.lk{width:84px}#tasks td input[data-f=resource]{min-width:96px}.g-date{padding-left:14px!important}
-#split[data-pos=off] #left{width:100%!important;max-width:100%;border:0;resize:none}#split[data-pos=off] #right{display:none}
-/* Gantt au-dessus : il porte ses propres noms de tâches et défile à part */
-#split[data-pos=top]{flex-direction:column;align-items:stretch;max-height:none;overflow:visible}
-#split[data-pos=top] #right{order:-1;flex:none;max-height:34vh;overflow:auto;border-bottom:3px solid #d3d8df}
-#split[data-pos=top] #left{width:100%!important;max-width:100%;max-height:55vh;overflow:auto;resize:none;border:0}
-#split[data-pos=top] .g-row{height:20px}#split[data-pos=top] .g-axis{height:36px}
-.g-date.before{display:none;padding:0 16px 0 0}#split[data-pos=top] .g-date.before{display:block}
+#split[data-panel=off] #left{width:100%!important;max-width:100%;border:0;resize:none}#split[data-panel=off] #right{display:none}
 #tasks th{transform:translateY(var(--sy))}#tasks td select{min-width:52px}
 #tasks th,#tasks td{padding:4px 6px}#tasks th{height:36px}#tasks tr{height:33px}
-#gantt{min-width:max(380px,var(--w,0px));font-size:10.5px}#split[data-pos=top] #gantt{min-width:max(760px,var(--w,0px))}
+#gantt{min-width:max(380px,var(--w,0px));font-size:10.5px}
 .g-row{display:flex;box-sizing:border-box;height:33px;border-bottom:1px solid #eee}
 .g-track{flex:1;position:relative;overflow:hidden}
 .g-bar{position:absolute;top:calc(50% - 6px);height:12px;min-width:3px;border-radius:4px;background:linear-gradient(rgba(255,255,255,.35),rgba(0,0,0,.18)),var(--phase,#374151);box-shadow:0 1px 2px rgba(0,0,0,.3)}
@@ -148,7 +140,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .g-axis{position:relative;z-index:4;background:#111827;color:#fff;border:0;transform:translateY(var(--sy))}
 .g-month{position:absolute;top:3px;padding-left:4px;border-left:1px solid #4b5563;font-weight:700;white-space:nowrap}
 .g-week{position:absolute;top:19px;font-size:9.5px;color:#9ca3af;white-space:nowrap;padding-left:2px}
-@media (max-width:900px){#work{display:block}#rcsPane{width:auto!important;margin:6px 0}#split{display:block}#left{width:100%!important;max-width:100%;resize:none;border-right:0}}
+@media (max-width:900px){#split{display:block}#left{width:100%!important;max-width:100%;resize:none;border-right:0}}
 </style>
 </head>
 <body>
@@ -165,30 +157,26 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.29 · test</span>
+  <span class="brand-ver">v0.0.30 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
 
 <section class="view" id="v-table">
   <div class="gantt-head"><h2>Tâches et affectations</h2>
-  <span class="seg" id="ganttSeg" role="group" aria-label="Position de l'aperçu Gantt"><span class="seg-label">Visualisation Gantt</span>
-    <button data-gantt="top">Dessus</button><button data-gantt="right">À droite</button><button data-gantt="off">Masqué</button>
-  </span>
-  <span class="seg" id="rcsSeg" role="group" aria-label="Position de l'aperçu RCS"><span class="seg-label">Visualisation RCS</span>
-    <button data-rcs="top">Dessus</button><button data-rcs="right">À droite</button><button data-rcs="off">Masqué</button>
+  <span class="seg" id="panelSeg" role="group" aria-label="Aperçu à droite du tableur"><span class="seg-label">Visualisation</span>
+    <button data-panel="gantt">Gantt</button><button data-panel="rcs">RCS</button><button data-panel="off">Masqué</button>
   </span>
   </div>
-  <div id="work" data-rcs="off">
   <div id="split">
     <div id="left"><table id="tasks"></table>
       <button id="bAddEnd" class="add-end">＋ Ajouter une ligne</button></div>
-    <div id="right"><div id="gantt"></div></div>
-  </div>
-  <div id="rcsPane">
-    <div class="rcs-bar"><label>Mois <select id="smonth" aria-label="Mois affiché"></select></label></div>
-    <table id="sgrid"></table>
-  </div>
+    <div id="right"><div id="gantt"></div>
+      <div id="rcsPane">
+        <div class="rcs-bar"><label>Mois <select id="smonth" aria-label="Mois affiché"></select></label></div>
+        <table id="sgrid"></table>
+      </div>
+    </div>
   </div>
   <div class="lk-legend" aria-label="Couleurs des liaisons"><span class="lk-FD">FD : fin → début</span><span class="lk-DD">DD : début → début</span><span class="lk-FF">FF : fin → fin</span></div>
   <p class="mute">Une tâche de 0 j est un jalon. Durées et décalages en jours ouvrés (week-ends et jours fériés français exclus). Liens : saisis le numéro de la tâche dans Prédécesseurs ou Successeurs (ex. 1.2 ou 2.1DD+3j), ou, dans le Gantt, glisse le rond du début ou de la fin d'une barre vers le début ou la fin d'une autre. Les barres se déplacent à la souris ; leurs bords les allongent ou les raccourcissent. Clic sur une ligne pour la sélectionner (Cmd/Ctrl+clic pour en ajouter, Maj+clic pour une plage), Cmd/Ctrl+Suppr la retire. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Entrée et les flèches passent d'une case à l'autre, comme dans Excel. La charge est un total en jours, réparti sur la durée sans pouvoir la dépasser. Maj+Entrée dans le nom d'une tâche ajoute une ligne, Échap retire celle qui vient d'être ajoutée. Dans le nom d'une tâche : Tab pour la descendre d'un niveau, Maj+Tab pour la remonter, Échap pour sortir.</p>
@@ -896,7 +884,7 @@ function renderGantt() {
   const row = (label, s, e, cls, color, zones = '', id = '', n = 0) => {
     const ms = cls === 'ms', left = ms ? pct(addDays(parse(s), 1)) : pct(parse(s)), width = ms ? 0 : pct(addDays(parse(e), 1)) - left;
     if (ms) label += ` · ${frDay(s).slice(0, 5)}`;
-    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:${color}"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar${ms ? ' g-ms' : ''}" title="${esc(label)}${ms ? '' : ` : ${frDay(s)} → ${frDay(e)}`}" style="left:${left}%${ms ? '' : `;width:${width}%`}">${id && !cls ? `<span class="g-n">${n}j</span><i class="g-grip l"></i><i class="g-grip r"></i>` : ''}</div>${id ? `<i class="g-handle s" style="left:${left}%" title="Relier depuis le début"></i><i class="g-handle e" style="left:${left + width}%" title="Relier depuis la fin"></i>` : ''}${left + width < 80 ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>` : `<span class="g-date before" style="right:${100 - left}%">${esc(label)}</span>`}</div></div>`;
+    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:${color}"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar${ms ? ' g-ms' : ''}" title="${esc(label)}${ms ? '' : ` : ${frDay(s)} → ${frDay(e)}`}" style="left:${left}%${ms ? '' : `;width:${width}%`}">${id && !cls ? `<span class="g-n">${n}j</span><i class="g-grip l"></i><i class="g-grip r"></i>` : ''}</div>${id ? `<i class="g-handle s" style="left:${left}%" title="Relier depuis le début"></i><i class="g-handle e" style="left:${left + width}%" title="Relier depuis la fin"></i>` : ''}${left + width < 80 ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>` : ''}</div></div>`;
   };
   const wbs = numbering(list), color = phaseColors(list), parents = [];
   box.innerHTML = `<div class="g-row g-axis"><div class="g-name">Tâche</div><div class="g-track">${axis}</div></div>` +
@@ -917,8 +905,10 @@ function renderGantt() {
 }
 // chaque ligne du Gantt prend la hauteur de la ligne du tableau qui lui fait face
 function align() {
+  // le volet est aussi haut que le tableur, pour que ses en-têtes restent collés au défilement
+  $('#right').style.minHeight = $('#left').offsetHeight + 'px';
   const rows = $('#tasks').rows, bars = $('#gantt').children;
-  if ($('#split').dataset.pos !== 'right') { for (const b of bars) b.style.height = ''; drawLinks(); return; }
+  if ($('#split').dataset.panel !== 'gantt') { for (const b of bars) b.style.height = ''; drawLinks(); return; }
   for (let i = 0; i < bars.length && i < rows.length; i++) {
     const h = rows[i].getBoundingClientRect().height;
     if (h) bars[i].style.height = h + 'px';
@@ -1074,43 +1064,28 @@ $('#gantt').addEventListener('click', e => {
 // les en-têtes suivent la zone qui défile (le bloc entier à droite, chaque panneau quand le Gantt est dessus)
 $('#split').addEventListener('scroll', e => e.target.style.setProperty('--sy', e.target.scrollTop + 'px'), true);
 new ResizeObserver(align).observe($('#tasks'));
-const GANTT_KEY = 'ppr.gantt';
-// l'onglet de l'aperçu placé à droite commence à son bord gauche ; sinon les onglets restent à droite
-const RCS_KEY = 'ppr.rcs';
+// un seul volet à droite du tableur : Gantt, RCS ou rien ; son onglet commence à son bord gauche
+const PANEL_KEY = 'ppr.panel';
 function placeTabs() {
-  const g = $('#ganttSeg'), r = $('#rcsSeg'), head = g.parentElement;
-  for (const seg of [g, r]) seg.style.position = seg.style.left = seg.style.marginLeft = '';
-  if (!head.offsetWidth) return;
-  const wide = !matchMedia('(max-width:900px)').matches;
-  const side = !wide ? null : $('#split').dataset.pos === 'right' ? [g, $('#right')] : $('#work').dataset.rcs === 'right' ? [r, $('#rcsPane')] : null;
-  if (!side) { g.style.marginLeft = 'auto'; return; }
-  const [seg, pane] = side, left = pane.getBoundingClientRect().left - head.getBoundingClientRect().left;
+  const seg = $('#panelSeg'), head = seg.parentElement;
+  seg.style.position = seg.style.left = '';
+  seg.style.marginLeft = 'auto';
+  if (!head.offsetWidth || $('#split').dataset.panel === 'off' || matchMedia('(max-width:900px)').matches) return;
+  const left = $('#right').getBoundingClientRect().left - head.getBoundingClientRect().left;
   seg.style.position = 'absolute';
   seg.style.left = Math.max(0, Math.min(left, head.offsetWidth - seg.offsetWidth)) + 'px';
 }
-for (const el of [$('#left'), $('#right'), $('#work'), $('#rcsPane')]) new ResizeObserver(placeTabs).observe(el);
-// Gantt et RCS ne tiennent pas tous deux à droite : celui qui y était passe au-dessus
-function setRcs(pos) {
-  if (!['top', 'right', 'off'].includes(pos)) pos = 'off';
-  if (pos === 'right' && $('#split').dataset.pos === 'right') setGantt('top');
-  $('#work').dataset.rcs = pos;
-  document.querySelectorAll('button[data-rcs]').forEach(b => b.setAttribute('aria-pressed', b.dataset.rcs === pos));
+for (const el of [$('#left'), $('#right')]) new ResizeObserver(placeTabs).observe(el);
+function setPanel(panel) {
+  if (!['gantt', 'rcs', 'off'].includes(panel)) panel = 'gantt';
+  $('#split').dataset.panel = panel;
+  for (const el of [$('#split'), $('#left'), $('#right')]) { el.scrollTop = 0; el.scrollLeft = 0; el.style.removeProperty('--sy'); }
+  document.querySelectorAll('button[data-panel]').forEach(b => b.setAttribute('aria-pressed', b.dataset.panel === panel));
   placeTabs();
-  try { localStorage.setItem(RCS_KEY, pos); } catch (e) {}
+  try { localStorage.setItem(PANEL_KEY, panel); } catch (e) {}
   align();
 }
-document.querySelectorAll('button[data-rcs]').forEach(b => b.onclick = () => setRcs(b.dataset.rcs));
-function setGantt(pos) {
-  if (!['top', 'right', 'off'].includes(pos)) pos = 'right';
-  if (pos === 'right' && $('#work').dataset.rcs === 'right') setRcs('top');
-  $('#split').dataset.pos = pos;
-  for (const el of [$('#split'), $('#left'), $('#right')]) { el.scrollTop = 0; el.style.removeProperty('--sy'); }
-  document.querySelectorAll('[data-gantt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.gantt === pos));
-  placeTabs();
-  try { localStorage.setItem(GANTT_KEY, pos); } catch (e) {}
-  align();
-}
-document.querySelectorAll('[data-gantt]').forEach(b => b.onclick = () => setGantt(b.dataset.gantt));
+document.querySelectorAll('button[data-panel]').forEach(b => b.onclick = () => setPanel(b.dataset.panel));
 
 // --- Import d'un Cost Model (.xlsx ou .csv), lu dans le navigateur ---
 async function unzip(buf) {
@@ -1241,10 +1216,8 @@ $('#doImp').onclick = () => {
   $('#imp').close(); commit();
   alert(`${res.tasks.length} ligne(s) importée(s), ${res.skipped} ignorée(s) (sans activité ou sans charge).`);
 };
-let ganttPos; try { ganttPos = localStorage.getItem(GANTT_KEY); } catch (e) {}
-setGantt(ganttPos);
-let rcsPos; try { rcsPos = localStorage.getItem(RCS_KEY); } catch (e) {}
-setRcs(rcsPos);
+let panel; try { panel = localStorage.getItem(PANEL_KEY); } catch (e) {}
+setPanel(panel);
 schedule(state.tasks);
 last = snapshot();
 render();
