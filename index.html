@@ -139,6 +139,8 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 #tasks input[type=checkbox]::before{content:none}
 #tasks .proj td{height:28px}
 #tasks tr:not(.proj) td:is(:nth-child(6),:nth-child(8),:nth-child(9)),#tasks tr:not(.proj) td:is(:nth-child(6),:nth-child(8),:nth-child(9)) input{text-align:center}
+/* « % » à l'intérieur de la case de progression */
+#tasks .pc{position:relative;display:block}#tasks .pc::after{content:"%";position:absolute;right:calc(50% - 22px);top:50%;transform:translateY(-50%);color:var(--mute);pointer-events:none}#tasks .pc input{padding-right:2px}
 #tasks input[type=number]{appearance:textfield;-moz-appearance:textfield}#tasks input[type=number]::-webkit-inner-spin-button{display:none}
 .dt{display:flex;align-items:center;position:relative}
 #tasks td:has(>.dt){padding:0}#tasks td .dt input[data-f=start]{width:90px;flex:1}
@@ -191,7 +193,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.48 · test</span>
+  <span class="brand-ver">v0.0.49 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -501,13 +503,13 @@ function renderTasks() {
       const links = lk('preds', preds, 'Prédécesseurs') + lk('succs', succs, 'Successeurs');
       if (sum) {
         const x = summary(state.tasks, i);
-        return `<tr class="sum${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td></td><td>${frDay(x.start)}</td><td>${x.days}</td><td>${frDay(x.end)}</td><td>${num(x.load)}</td><td>${x.progress}</td>${links}</tr>`;
+        return `<tr class="sum${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td></td><td>${frDay(x.start)}</td><td>${x.days}</td><td>${frDay(x.end)}</td><td>${num(x.load)}</td><td>${x.progress} %</td>${links}</tr>`;
       }
       return `<tr class="${t.ms ? 'ms' : ''}${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td>${field(t,'resource','text')}</td>
       <td><div class="dt"><input data-id="${t.id}" data-f="start" value="${frDay(t.start)}" inputmode="numeric" placeholder="JJ/MM/AAAA" aria-label="Début"><button class="cal" data-cal="${t.id}" tabindex="-1" title="Choisir dans le calendrier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4"/></svg></button><input type="date" class="pick" data-pick="${t.id}" value="${t.start}" tabindex="-1" aria-hidden="true"></div></td><td>${field(t.ms ? {...t, days: 0} : t,'days','number','min="0" max="366" title="0 = jalon"')}</td>
       <td>${frDay(workDays(t).at(-1))}</td>
       <td>${t.ms ? '—' : `<input class="ld" data-id="${t.id}" data-f="load" inputmode="decimal" value="${num(t.days * t.load)}" aria-label="Effort en jours">`}</td>
-      <td>${field(t,'progress','number','min="0" max="100"')}</td>${links}</tr>`;
+      <td><span class="pc">${field(t,'progress','number','min="0" max="100"')}</span></td>${links}</tr>`;
     }).join('');
   rendering = false;
 }
