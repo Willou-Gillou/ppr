@@ -48,11 +48,22 @@ input[type=checkbox]:checked{background:var(--accent)}input[type=checkbox]:check
 .act{display:flex;align-items:center;gap:2px;min-width:220px}.act input{font-weight:inherit}
 .tg{border:0;background:none;padding:0;width:20px;flex:none;color:var(--accent)}
 button.add-end{display:block;width:100%;border:0;border-radius:0;background:none;color:var(--accent);text-align:left;padding:8px 12px;position:sticky;left:0}button.add-end:hover{background:#fff5f5}
-:is(#grid,#sgrid) td,:is(#grid,#sgrid) th{min-width:34px;text-align:center;border-right:1px solid #f0f0f0;padding:5px 4px}
-:is(#grid,#sgrid) .res{position:sticky;left:0;background:#fff;text-align:left;min-width:140px;z-index:1}
-:is(#grid,#sgrid) th.res{z-index:3;background:#f8f8f8}
-:is(#grid,#sgrid) .off,:is(#grid,#sgrid) th.off{background:#eceef2}
-:is(#grid,#sgrid) .add,.legend .add{background:#fff3a3}:is(#grid,#sgrid) .mod,.legend .mod{background:#ffbf80}:is(#grid,#sgrid) .del,.legend .del{background:#ff9c9c}:is(#grid,#sgrid) .ret,.legend .ret{background:#9fc5ff}
+/* RCS : présentation du fichier Excel (colonnes figées, bandeau du mois, récap) */
+:is(#grid,#sgrid){border-collapse:separate;border-spacing:0;--wr:150px;--wt:66px;font-variant-numeric:tabular-nums}
+:is(#grid,#sgrid) :is(td,th){box-sizing:border-box;text-align:center;border:0;border-right:1px solid #c9cdd3;border-bottom:1px solid #c9cdd3;padding:4px 2px;height:24px;background:#fff;color:#111;text-transform:none;letter-spacing:0}
+:is(#grid,#sgrid) th{border-color:#111;font-weight:700;vertical-align:bottom;white-space:nowrap}
+:is(#grid,#sgrid) .d{min-width:26px}
+:is(#grid,#sgrid) .res,:is(#grid,#sgrid) .tot{position:sticky;left:0;z-index:1;width:var(--wr);min-width:var(--wr);max-width:var(--wr);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding-left:8px}
+:is(#grid,#sgrid) .tot{width:var(--wt);min-width:var(--wt);max-width:var(--wt);text-align:center;padding-left:2px;white-space:normal;line-height:1.2}
+:is(#grid,#sgrid) .prev{left:var(--wr)}:is(#grid,#sgrid) .proj-j{left:calc(var(--wr) + var(--wt));border-right:2px solid #111}
+:is(#grid,#sgrid) th:is(.res,.tot){background:#c6e4f2;z-index:3}
+:is(#grid,#sgrid) th.mois{background:#ffffa6;border:2px solid #111;height:24px;vertical-align:middle;text-align:left;padding:0}
+:is(#grid,#sgrid) th.mois span{position:sticky;left:calc(var(--wr) + 2 * var(--wt) + 8px);display:inline-block;padding:0 4px}
+:is(#grid,#sgrid) .recap{background:#d2edcf;min-width:56px;border-left:1px solid #111;border-right:2px solid #111;font-weight:700}
+:is(#grid,#sgrid) :is(td,th).off{background:#bfbfbf}
+:is(#grid,#sgrid) input.plan{width:100%;border:1px solid transparent;border-radius:3px;background:transparent;padding:0;text-align:center;font:inherit}
+:is(#grid,#sgrid) input.plan:focus{border-color:var(--accent);background:#fff;outline:none}
+:is(#grid,#sgrid) td.add.add,.legend .add{background:#fff3a3}:is(#grid,#sgrid) td.mod.mod,.legend .mod{background:#ffbf80}:is(#grid,#sgrid) td.del.del,.legend .del{background:#ff9c9c}:is(#grid,#sgrid) td.ret.ret,.legend .ret{background:#9fc5ff}
 .over{font-weight:700;text-decoration:underline}
 .legend span{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600}
 .mute{color:var(--mute)}
@@ -69,7 +80,9 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 /* le RCS reste en vue quand le tableur défile, et défile lui-même s'il a beaucoup de ressources */
 #rcsPane{overflow:auto;max-height:calc(68vh - 2px);transform:translateY(var(--sy))}
 .rcs-bar{position:sticky;left:0;top:0;z-index:4;background:#fff;height:36px;box-sizing:border-box;padding:5px 8px;font-size:12px}
-#sgrid th{position:sticky;top:36px;z-index:2}#sgrid th.res{z-index:3}#sgrid td,#sgrid th{min-width:22px;padding:3px 2px;font-size:11px}#sgrid .res{min-width:96px;padding-left:8px}
+#grid th{position:sticky;top:0;z-index:2}#grid tr:nth-child(2) th{top:24px}#grid th:is(.res,.tot){z-index:3}
+#sgrid{--wr:104px;--wt:52px;font-size:11px}
+#sgrid th{position:sticky;top:36px;z-index:2}#sgrid tr:nth-child(2) th{top:60px}#sgrid th:is(.res,.tot){z-index:3}#sgrid .d{min-width:22px}
 .gantt-head .seg{border-radius:9px 9px 0 0;padding-bottom:2px;white-space:nowrap}
 .seg{display:inline-flex;gap:2px;padding:2px;background:#e8ebef;border-radius:9px}
 .seg-label{align-self:center;padding:0 6px;color:var(--mute);font-size:11px;font-weight:700}
@@ -157,14 +170,14 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.30 · test</span>
+  <span class="brand-ver">v0.0.31 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
 
 <section class="view" id="v-table">
   <div class="gantt-head"><h2>Tâches et affectations</h2>
-  <span class="seg" id="panelSeg" role="group" aria-label="Aperçu à droite du tableur"><span class="seg-label">Visualisation</span>
+  <span class="seg" id="panelSeg" role="group" aria-label="Aperçu à droite du tableur"><span class="seg-label">Aperçu</span>
     <button data-panel="gantt">Gantt</button><button data-panel="rcs">RCS</button><button data-panel="off">Masqué</button>
   </span>
   </div>
@@ -491,21 +504,68 @@ function renderGrid() {
   $('#month').innerHTML = months.map(d => `<option value="${iso(d).slice(0, 7)}">${d.toLocaleDateString('fr-FR', {month:'long', year:'numeric', timeZone:'UTC'})}</option>`).join('');
   $('#month').value = month;
   $('#smonth').innerHTML = $('#month').innerHTML; $('#smonth').value = month;
-  const days = [];
-  for (let d = parse(month + '-01'); iso(d).startsWith(month); d = addDays(d, 1)) days.push(d);
+  const blocks = months.map(m => {
+    const id = iso(m).slice(0, 7), days = [];
+    for (let d = m; iso(d).startsWith(id); d = addDays(d, 1)) days.push(d);
+    return {id, days, name: m.toLocaleDateString('fr-FR', {month:'long', year:'numeric', timeZone:'UTC'}), short: `${id.slice(5)}/${id.slice(0, 4)}`};
+  });
   let changes = 0;
   if (old) for (const k of new Set([...now.keys(), ...old.keys()])) if (kind(old.get(k), now.get(k))) changes++;
   $('#summary').textContent = old ? `${changes} case(s) modifiée(s) sur l'ensemble du planning` : '';
-  $('#grid').innerHTML = $('#sgrid').innerHTML = '<tr><th class="res">Ressource</th>' + days.map(d => `<th class="${isOff(d) ? 'off' : ''}">${d.getUTCDate()}</th>`).join('') + '</tr>' +
-    names.map(r => `<tr><td class="res">${esc(r)}</td>` + days.map(d => {
-      const k = r + '|' + iso(d), c = now.get(k), o = old && old.get(k);
-      let cls = isOff(d) ? 'off' : '', diff = old ? kind(o, c) : '';
-      if (diff) cls += ' ' + (state.returns.includes(k) ? 'ret' : diff);
-      if (c && c.v > 1.001) cls += ' over';
-      const txt = c => c ? `${num(c.v)} j : ${c.a.join(', ')}` : 'vide';
-      const tip = diff ? `Avant : ${txt(o)}\nAprès : ${txt(c)}` : c ? txt(c) : '';
-      return `<td class="${cls}" title="${esc(tip)}" ${diff ? `data-k="${esc(k)}"` : ''}>${c ? num(c.v) : ''}</td>`;
-    }).join('') + '</tr>').join('');
+  const total = n => num(Math.round(n * 1e6) / 1e6);
+  const head = '<tr><th class="res" rowspan="2">Ressource</th><th class="tot prev" rowspan="2">Nb J total<br>prévus</th><th class="tot proj-j" rowspan="2">Nb J total<br>Projetés</th>' +
+    blocks.map(m => `<th class="mois" data-m="${m.id}" colspan="${m.days.length}"><span>${m.name}</span></th><th class="recap" rowspan="2">Récap<br>${m.short}</th>`).join('') + '</tr><tr>' +
+    blocks.map(m => m.days.map(d => `<th class="d${isOff(d) ? ' off' : ''}">${String(d.getUTCDate()).padStart(2, '0')}</th>`).join('')).join('') + '</tr>';
+  const rows = names.map(r => {
+    let all = 0;
+    const body = blocks.map(m => {
+      let sum = 0;
+      const tds = m.days.map(d => {
+        const k = r + '|' + iso(d), c = now.get(k), o = old && old.get(k);
+        let cls = isOff(d) ? 'd off' : 'd', diff = old ? kind(o, c) : '';
+        if (diff) cls += ' ' + (state.returns.includes(k) ? 'ret' : diff);
+        if (c && c.v > 1.001) cls += ' over';
+        if (c) sum += c.v;
+        const txt = c => c ? `${num(c.v)} j : ${c.a.join(', ')}` : 'vide';
+        const tip = diff ? `Avant : ${txt(o)}\nAprès : ${txt(c)}` : c ? txt(c) : '';
+        return `<td class="${cls}"${tip ? ` title="${esc(tip)}"` : ''}${diff ? ` data-k="${esc(k)}"` : ''}>${c ? num(c.v) : ''}</td>`;
+      }).join('');
+      all += sum;
+      return tds + `<td class="recap">${total(sum)}</td>`;
+    }).join('');
+    const planned = state.planned?.[r];
+    return `<tr><td class="res" title="${esc(r)}">${esc(r)}</td><td class="tot prev"><input class="plan" data-res="${esc(r)}" inputmode="decimal" value="${planned >= 0 ? num(planned) : ''}" aria-label="Nombre de jours prévus pour ${esc(r)}"></td><td class="tot proj-j">${total(all)}</td>${body}</tr>`;
+  }).join('');
+  $('#grid').innerHTML = $('#sgrid').innerHTML = head + rows;
+  showMonth();
+}
+// amène le mois choisi juste après les colonnes figées
+function showMonth() {
+  for (const table of [$('#grid'), $('#sgrid')]) {
+    const box = table.parentElement, th = table.querySelector(`th[data-m="${month}"]`), last = table.querySelector('th.proj-j');
+    if (!th || !box.offsetWidth) continue;
+    box.scrollLeft += th.getBoundingClientRect().left - last.getBoundingClientRect().right;
+  }
+}
+// le sélecteur suit le défilement horizontal
+function followMonth(e) {
+  const box = e.currentTarget, edge = box.querySelector('th.proj-j')?.getBoundingClientRect().right;
+  if (edge === undefined || !box.offsetWidth) return;
+  // le mois qui occupe le plus de place à l'écran
+  const end = box.getBoundingClientRect().right;
+  const width = th => { const r = th.getBoundingClientRect(); return Math.min(r.right, end) - Math.max(r.left, edge); };
+  const seen = [...box.querySelectorAll('th.mois')].reduce((best, th) => width(th) > width(best) ? th : best);
+  month = $('#month').value = $('#smonth').value = seen.dataset.m;
+}
+for (const el of [$('#grid'), $('#sgrid')]) {
+  el.parentElement.addEventListener('scroll', followMonth, {passive: true});
+  el.addEventListener('change', e => {
+    if (!e.target.matches('input.plan')) return;
+    const v = number(e.target.value.replace(/j\s*$/i, ''));
+    state.planned ||= {};
+    if (v >= 0) state.planned[e.target.dataset.res] = v; else delete state.planned[e.target.dataset.res];
+    save(); renderGrid();
+  });
 }
 function render(keep) { renderTasks(); renderVersions(keep); renderGrid(); renderGantt(); }
 function commit() {
@@ -823,7 +883,7 @@ for (const el of [$('#grid'), $('#sgrid')]) el.addEventListener('click', e => {
   const i = state.returns.indexOf(k); i < 0 ? state.returns.push(k) : state.returns.splice(i, 1);
   save(); renderGrid();
 });
-$('#month').onchange = $('#smonth').onchange = e => { month = e.target.value; renderGrid(); };
+$('#month').onchange = $('#smonth').onchange = e => { month = e.target.value; $('#month').value = $('#smonth').value = month; showMonth(); };
 // années couvertes par les tâches (et la version comparée), au minimum l'année en cours
 function years(...lists) {
   const y = lists.flatMap(leaves).flatMap(t => { const d = workDays(t); return [+d[0].slice(0, 4), +d.at(-1).slice(0, 4)]; });
@@ -857,6 +917,7 @@ $('#file').onchange = async e => {
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-selected', x === b));
   document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + b.dataset.view);
+  showMonth();
 });
 
 // --- Aperçu Gantt à droite du tableur : même hiérarchie ---
@@ -1062,7 +1123,7 @@ $('#gantt').addEventListener('click', e => {
   t.preds = t.preds.filter(l => l.id !== from); commit();
 });
 // les en-têtes suivent la zone qui défile (le bloc entier à droite, chaque panneau quand le Gantt est dessus)
-$('#split').addEventListener('scroll', e => e.target.style.setProperty('--sy', e.target.scrollTop + 'px'), true);
+$('#split').addEventListener('scroll', e => e.target.id === 'split' && e.target.style.setProperty('--sy', e.target.scrollTop + 'px'), true);
 new ResizeObserver(align).observe($('#tasks'));
 // un seul volet à droite du tableur : Gantt, RCS ou rien ; son onglet commence à son bord gauche
 const PANEL_KEY = 'ppr.panel';
@@ -1082,6 +1143,7 @@ function setPanel(panel) {
   for (const el of [$('#split'), $('#left'), $('#right')]) { el.scrollTop = 0; el.scrollLeft = 0; el.style.removeProperty('--sy'); }
   document.querySelectorAll('button[data-panel]').forEach(b => b.setAttribute('aria-pressed', b.dataset.panel === panel));
   placeTabs();
+  showMonth();
   try { localStorage.setItem(PANEL_KEY, panel); } catch (e) {}
   align();
 }
