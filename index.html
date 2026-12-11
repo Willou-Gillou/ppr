@@ -164,6 +164,8 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .g-month{position:absolute;top:3px;padding-left:4px;border-left:1px solid #4b5563;font-weight:700;white-space:nowrap}
 #gantt .g-row:not(.g-axis) .g-track{background-image:var(--off)}
 #gantt{--we:#e9ebee;--ferie:#c5cad2}
+#gantt{min-width:0!important}.g-date.before{padding:0 14px 0 0!important}.g-row.ms .g-date.before{padding-right:24px!important}
+.g-date{color:#111827!important}
 .g-day{text-align:center;padding-left:0!important}.g-day.off{color:#fff;background:#4b5563}
 #tabs{display:flex;align-items:flex-end;gap:6px;margin-left:auto}#zoomSeg[hidden]{display:none}#zoomSeg button{padding-left:7px;padding-right:7px}
 .g-week{position:absolute;top:19px;font-size:9.5px;color:#9ca3af;white-space:nowrap;padding-left:2px}
@@ -184,7 +186,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.39 · test</span>
+  <span class="brand-ver">v0.0.40 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -1023,67 +1025,73 @@ document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
 
 // --- Aperçu Gantt à droite du tableur : même hiérarchie ---
 let span = null; // période affichée par le Gantt
-// échelle de temps du Gantt : pixels par jour calendaire
-const ZOOM = {jour: 26, semaine: 10, mois: 4, trimestre: 1.6, annee: .6}, ZOOM_STORE = 'ppr.zoom';
+// le Gantt tient toujours dans son volet ; l'échelle choisie règle la graduation de l'axe
+const ZOOMS = ['jour', 'semaine', 'mois', 'trimestre', 'annee'], ZOOM_STORE = 'ppr.zoom';
+const measure = document.createElement('canvas').getContext('2d');
 let zoom = 'semaine', paneWidth = 0;
 try { zoom = localStorage.getItem(ZOOM_STORE) || zoom; } catch (e) {}
-if (!ZOOM[zoom]) zoom = 'semaine';
+if (!ZOOMS.includes(zoom)) zoom = 'semaine';
 
 function renderGantt() {
   const box = $('#gantt'), list = state.tasks;
   if (!list.length) { box.textContent = 'Aucune tâche.'; return; }
   const all = summary([{level:0}, ...list], 0);
   const min = parse(all.start), max = parse(all.end);
-  const px = ZOOM[zoom], y0 = d => d.getUTCFullYear(), m0 = d => d.getUTCMonth(), date = (y, m) => new Date(Date.UTC(y, m, 1));
-  const begin = addDays(min, -4);
-  const from = zoom === 'mois' ? date(y0(begin), m0(begin)) : zoom === 'trimestre' ? date(y0(begin), m0(begin) - m0(begin) % 3)
-    : zoom === 'annee' ? date(y0(begin), 0) : addDays(begin, -((begin.getUTCDay() + 6) % 7)); // un lundi
+  const y0 = d => d.getUTCFullYear(), m0 = d => d.getUTCMonth(), date = (y, m) => new Date(Date.UTC(y, m, 1));
   paneWidth = $('#right').clientWidth || 520;
-  // marge pour allonger ou décaler à la souris, et au moins la largeur du volet
-  const to = new Date(Math.max(+addDays(max, 12), +addDays(from, Math.max(28, Math.ceil(paneWidth / px)))));
+  // des premières aux dernières tâches, sur toute la largeur : juste 14 px de chaque côté pour les ronds de liaison
+  const EDGE = 14, end = addDays(max, 1), px = (paneWidth - 2 * EDGE) / ((end - min) / 864e5);
+  const from = new Date(min - EDGE / px * 864e5), to = new Date(+end + EDGE / px * 864e5);
+  const first = parse(iso(from)); // premier jour, même entamé
   const days = (to - from) / 864e5;
-  box.style.setProperty('--w', Math.floor(days * px) + 'px');
   span = {from, to};
   const pct = d => (d - from) / (to - from) * 100;
   const text = (d, options) => d.toLocaleDateString('fr-FR', {...options, timeZone:'UTC'});
   let axis = '';
-  // une ligne de l'axe : un libellé par période commencée avant la fin, s'il reste la place de le lire
+  // une ligne de l'axe : un libellé par période, seulement s'il reste la place de le lire
   const line = (cls, start, next, label, room) => {
-    for (let d = start; d < to; d = next(d))
-      if ((next(d) - Math.max(d, from)) / 864e5 * px >= room) axis += `<span class="${cls}" style="left:${Math.max(0, pct(d))}%">${label(d)}</span>`;
+    let free = 0;
+    for (let d = start; d < to; d = next(d)) {
+      const x = Math.max(0, (d - from) / 864e5 * px);
+      if (x < free || (Math.min(next(d), to) - Math.max(d, from)) / 864e5 * px < Math.min(room, 24)) continue;
+      axis += `<span class="${cls}" style="left:${x / paneWidth * 100}%">${label(d)}</span>`; free = x + room;
+    }
   };
   const nextMonth = d => date(y0(d), m0(d) + 1), nextQuarter = d => date(y0(d), m0(d) + 3), nextYear = d => date(y0(d) + 1, 0);
   const month = date(y0(from), m0(from)), year = date(y0(from), 0);
   if (zoom === 'jour') {
-    line('g-month', month, nextMonth, d => text(d, {month:'long', year:'numeric'}), 90);
-    for (let d = from; d < to; d = addDays(d, 1))
-      axis += `<span class="g-week g-day${isOff(d) ? ' off' : ''}" style="left:${pct(d)}%;width:${100 / days}%">${d.getUTCDate()}</span>`;
+    line('g-month', month, nextMonth, d => text(d, {month:'long', year:'numeric'}), 100);
+    const step = Math.max(1, Math.ceil(22 / px)); // un numéro sur « step » quand les jours sont trop serrés
+    for (let d = first, i = 0; d < to; d = addDays(d, 1), i++) if (i % step === 0)
+      axis += `<span class="g-week g-day${step === 1 && isOff(d) ? ' off' : ''}" style="left:${pct(d)}%;width:${100 / days}%">${d.getUTCDate()}</span>`;
   } else if (zoom === 'semaine') {
     line('g-month', month, nextMonth, d => text(d, {month:'short', year:'2-digit'}), 55);
-    for (let d = from; d < to; d = addDays(d, 7)) {
-      const th = addDays(d, 3), week = Math.floor((th - Date.UTC(y0(th), 0, 1)) / 6048e5) + 1;
-      axis += `<span class="g-week" style="left:${pct(d)}%">S${week}</span>`;
-    }
+    const week = d => { const th = addDays(d, 3); return 'S' + (Math.floor((th - Date.UTC(y0(th), 0, 1)) / 6048e5) + 1); };
+    line('g-week', addDays(first, -((first.getUTCDay() + 6) % 7)), d => addDays(d, 7), week, 26);
   } else if (zoom === 'mois') {
     line('g-month', year, nextYear, y0, 40);
-    line('g-week', month, nextMonth, d => text(d, {month:'short'}), 30);
+    line('g-week', month, nextMonth, d => text(d, {month:'short'}), 32);
   } else if (zoom === 'trimestre') {
     line('g-month', year, nextYear, y0, 40);
     line('g-week', date(y0(from), m0(from) - m0(from) % 3), nextQuarter, d => 'T' + (m0(d) / 3 + 1), 24);
   } else line('g-month', year, nextYear, y0, 34);
-  // week-ends en gris, jours fériés en gris foncé (illisible au-delà de l'échelle mois)
+  // week-ends en gris, jours fériés en gris foncé, tant qu'un jour reste visible
   const bands = [];
-  if (px >= ZOOM.mois) for (let d = from; d < to; d = addDays(d, 1)) {
+  if (px >= 2) for (let d = first; d < to; d = addDays(d, 1)) {
     const color = holidays(y0(d)).has(iso(d)) ? 'var(--ferie)' : d.getUTCDay() % 6 === 0 ? 'var(--we)' : '';
     if (!color) continue;
     const a = pct(d).toFixed(4), b = pct(addDays(d, 1)).toFixed(4);
     bands.push(`transparent ${a}%,${color} ${a}%,${color} ${b}%,transparent ${b}%`);
   }
   box.style.setProperty('--off', bands.length ? `linear-gradient(90deg,${bands.join()})` : 'none');
+  measure.font = '10.5px ' + getComputedStyle(box).fontFamily;
   const row = (label, s, e, cls, color, zones = '', id = '', n = 0) => {
     const ms = cls === 'ms', left = ms ? pct(addDays(parse(s), 1)) : pct(parse(s)), width = ms ? 0 : pct(addDays(parse(e), 1)) - left;
     if (ms) label += ` · ${frDay(s).slice(0, 5)}`;
-    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:${color}"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar${ms ? ' g-ms' : ''}" title="${esc(label)}${ms ? '' : ` : ${frDay(s)} → ${frDay(e)}`}" style="left:${left}%${ms ? '' : `;width:${width}%`}">${id && !cls ? `${n * ZOOM[zoom] * 1.4 >= 14 ? `<span class="g-n">${n}j</span>` : ''}<i class="g-grip l"></i><i class="g-grip r"></i>` : ''}</div>${id ? `<i class="g-handle s" style="left:${left}%" title="Relier depuis le début"></i><i class="g-handle e" style="left:${left + width}%" title="Relier depuis la fin"></i>` : ''}${left + width < 80 ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>` : ''}</div></div>`;
+    const room = measure.measureText(label).width + (ms ? 28 : 18), x = v => v / 100 * paneWidth;
+    const tag = paneWidth - x(left + width) >= room ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>`
+      : x(left) >= room ? `<span class="g-date before" style="right:${100 - left}%">${esc(label)}</span>` : '';
+    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:#111827"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar${ms ? ' g-ms' : ''}" title="${esc(label)}${ms ? '' : ` : ${frDay(s)} → ${frDay(e)}`}" style="left:${left}%${ms ? '' : `;width:${width}%`}">${id && !cls ? `${n * px * 1.4 >= 14 ? `<span class="g-n">${n}j</span>` : ''}<i class="g-grip l"></i><i class="g-grip r"></i>` : ''}</div>${id ? `<i class="g-handle s" style="left:${left}%" title="Relier depuis le début"></i><i class="g-handle e" style="left:${left + width}%" title="Relier depuis la fin"></i>` : ''}${tag}</div></div>`;
   };
   const wbs = numbering(list), color = phaseColors(list), parents = [];
   box.innerHTML = `<div class="g-row g-axis"><div class="g-name">Tâche</div><div class="g-track">${axis}</div></div>` +
@@ -1291,7 +1299,6 @@ function setZoom(next) {
   zoom = next;
   try { localStorage.setItem(ZOOM_STORE, zoom); } catch (e) {}
   document.querySelectorAll('button[data-zoom]').forEach(b => b.setAttribute('aria-pressed', b.dataset.zoom === zoom));
-  $('#right').scrollLeft = 0;
   renderGantt();
 }
 document.querySelectorAll('button[data-zoom]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.zoom === zoom); b.onclick = () => setZoom(b.dataset.zoom); });
