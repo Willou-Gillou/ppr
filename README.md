@@ -1,4 +1,4 @@
-# PPR - Project Planning & Resource
+# PPR - Projet Planning & Ressources
 
 Application en une seule page (`index.html`, sans build) qui relie les tâches d'un projet au planning des ressources (RCS).
 
