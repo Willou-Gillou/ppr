@@ -60,11 +60,9 @@ button.add-end{display:block;width:100%;border:0;border-radius:0;background:none
 :is(#grid,#sgrid) .d{min-width:26px}
 :is(#grid,#sgrid) .c{position:sticky;left:var(--l);z-index:1;width:var(--w);min-width:var(--w);max-width:var(--w);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:2px}
 :is(#grid,#sgrid) .res{text-align:left;padding-left:8px}
+:is(#grid,#sgrid) button.fold{margin-top:3px;padding:1px 6px;border:1px solid #8a6d00;border-radius:4px;background:#fff8dc;font:inherit;font-size:10px;color:#111}
 :is(#grid,#sgrid) button.rt{border:0;background:none;padding:0;width:18px;color:var(--accent);font:inherit;text-align:left}
 :is(#grid,#sgrid) tr.sub td.c{background:#f7f8fa;color:#4b5563}:is(#grid,#sgrid) tr.sub td.res{padding-left:26px}
-:is(#grid,#sgrid) tr.grp td.c,:is(#grid,#sgrid) tr.grp td.d:not(.off){background:#e8ebef;font-weight:700}
-:is(#grid,#sgrid) button.gb{border:0;background:none;padding:0;width:100%;font:inherit;color:inherit;white-space:normal;line-height:1.2}
-:is(#grid,#sgrid) button.gb b{display:block;font-size:10px;opacity:.55}:is(#grid,#sgrid) button.gb[aria-pressed=true] b{opacity:1;color:#fff;background:var(--accent);border-radius:999px;width:15px;margin:1px auto 0}
 :is(#grid,#sgrid) th.c{background:#c6e4f2;z-index:3;white-space:normal;line-height:1.2;vertical-align:middle;text-align:center;padding:3px 2px}
 :is(#grid,#sgrid) th.c.id{background:#f9cd45}
 :is(#grid,#sgrid) .proj-j{border-right:2px solid #111}
@@ -182,7 +180,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.37 · test</span>
+  <span class="brand-ver">v0.0.38 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -512,17 +510,21 @@ const RCS_COLS = [
   ['nom', 'Nom/Prénom intervenant', 200], ['isp', 'ISP', 60], ['profil', 'Profil requis', 90], ['lot', 'Lot', 44], ['ville', 'Ville d\'intervention', 112],
   ['irequest', 'N° iRequest', 78], ['reseau', 'N° réseau', 72], ['activite', 'N° activité<br>réseau', 76], ['prevus', 'Nb J total<br>prévus', 60], ['projetes', 'Nb J total<br>Projetés', 60]
 ];
-let frozenWidth = 0; // place prise par ces colonnes
-const RCS_VARS = RCS_COLS.map(([, , w]) => { const css = `--l:${frozenWidth}px;--w:${w}px`; frozenWidth += w; return css; });
+// les colonnes de ISP à N° activité réseau se replient toutes ensemble
+const FOLD_KEYS = ['isp', 'profil', 'lot', 'ville', 'irequest', 'reseau', 'activite'], FOLD_STORE = 'ppr.fold';
+let folded = false, frozenWidth = 0, RCS_VARS = []; // place prise par les colonnes affichées
+try { folded = localStorage.getItem(FOLD_STORE) === '1'; } catch (e) {}
+function layout() {
+  frozenWidth = 0;
+  RCS_VARS = RCS_COLS.map(([key, , w]) => {
+    if (folded && FOLD_KEYS.includes(key)) return null;
+    const css = `--l:${frozenWidth}px;--w:${w}px`; frozenWidth += w; return css;
+  });
+}
 const rcsValue = (r, key) => key === 'prevus' ? (state.planned?.[r] >= 0 ? num(state.planned[r]) : '') : state.info?.[r]?.[key] ?? '';
-const rcsCell = (i, tag, cls, html, extra = '') => `<${tag} class="c ${cls}" style="${RCS_VARS[i]}"${extra}>${html}</${tag}>`;
+const rcsCell = (i, tag, cls, html, extra = '') => !RCS_VARS[i] ? '' : `<${tag} class="c ${cls}" style="${RCS_VARS[i]}"${extra}>${html}</${tag}>`;
 
 const openRes = new Set(); // personnes dépliées dans le RCS
-// regroupement des lignes : colonnes choisies (de ISP à N° activité réseau), dans l'ordre des niveaux
-const GROUP_KEYS = ['isp', 'profil', 'lot', 'ville', 'irequest', 'reseau', 'activite'], GROUP_STORE = 'ppr.group';
-let groupBy = [];
-try { groupBy = JSON.parse(localStorage.getItem(GROUP_STORE) || '[]').filter(k => GROUP_KEYS.includes(k)); } catch (e) {}
-const closedGroups = new Set();
 
 // tâches d'une personne, une par activité (celles de la version comparée comprises)
 function activities(r, ref) {
@@ -540,6 +542,7 @@ function activities(r, ref) {
 }
 
 function renderGrid() {
+  layout();
   const ref = reference(), now = cells(state.tasks), old = ref ? cells(ref.tasks) : null;
   const names = [...new Set([...now.keys(), ...(old ? old.keys() : [])].map(k => k.slice(0, k.lastIndexOf('|'))))].sort();
   const months = rcsMonths(state.tasks, ref ? ref.tasks : []);
@@ -554,12 +557,12 @@ function renderGrid() {
   $('#summary').textContent = old ? `${changes} case(s) modifiée(s) sur l'ensemble du planning` : '';
   const total = n => num(Math.round(n * 1e6) / 1e6);
   const cls = key => key === 'nom' ? 'res' : key === 'projetes' ? 'proj-j' : ['isp','profil','lot','ville'].includes(key) ? 'id' : 'tot';
-  const head = '<tr>' + RCS_COLS.map(([key, title], i) => rcsCell(i, 'th', cls(key) + (key === 'nom' ? ' id' : ''), GROUP_KEYS.includes(key)
-    ? `<button class="gb" data-group="${key}" aria-pressed="${groupBy.includes(key)}" title="${groupBy.includes(key) ? 'Ne plus regrouper' : 'Regrouper les lignes'} par cette colonne">${title}<b>${groupBy.includes(key) ? groupBy.indexOf(key) + 1 : '⊞'}</b></button>`
+  const head = '<tr>' + RCS_COLS.map(([key, title], i) => rcsCell(i, 'th', cls(key) + (key === 'nom' ? ' id' : ''), key === 'nom'
+    ? `${title}<br><button class="fold" aria-expanded="${!folded}" title="${folded ? 'Afficher' : 'Replier'} les colonnes ISP à N° activité réseau">${folded ? '＋ Afficher' : '－ Replier'} ISP → N° activité</button>`
     : title, ' rowspan="2"')).join('') +
     blocks.map(m => `<th class="mois" data-m="${m.id}" colspan="${m.days.length}"><span>${m.name}</span></th><th class="recap" rowspan="2">Récap<br>${m.short}</th>`).join('') + '</tr><tr>' +
     blocks.map(m => m.days.map(d => `<th class="d${isOff(d) ? ' off' : ''}">${String(d.getUTCDate()).padStart(2, '0')}</th>`).join('')).join('') + '</tr>';
-  const person = r => {
+  const rows = names.map(r => {
     let all = 0;
     const body = blocks.map(m => {
       let sum = 0;
@@ -600,43 +603,7 @@ function renderGrid() {
         : rcsCell(i, 'td', cls(key), key === 'projetes' ? total(sum) : '')).join('');
       return `<tr class="sub">${info}${days}</tr>`;
     }).join('');
-  };
-  // ligne d'un groupe : totaux de ses personnes, par jour et par mois
-  const groupRow = (members, level, path, key, value) => {
-    const open = !closedGroups.has(path);
-    let all = 0;
-    const days = blocks.map(m => {
-      let month = 0;
-      const tds = m.days.map(d => {
-        const v = members.reduce((n, r) => n + (now.get(r + '|' + iso(d))?.v || 0), 0);
-        month += v;
-        return `<td class="d${isOff(d) ? ' off' : ''}">${v ? total(v) : ''}</td>`;
-      }).join('');
-      all += month;
-      return tds + `<td class="recap">${total(month)}</td>`;
-    }).join('');
-    const planned = members.map(r => state.planned?.[r]).filter(v => v >= 0);
-    const title = RCS_COLS.find(c => c[0] === key)[1].replace('<br>', ' ');
-    const label = `${title} : ${value || '(vide)'}`;
-    const info = RCS_COLS.map(([k], i) => k === 'nom'
-      ? rcsCell(i, 'td', 'res', `<button class="rt gt" data-path="${esc(path)}" aria-expanded="${open}" style="margin-left:${level * 12}px">${open ? '▾' : '▸'}</button>${esc(label)} (${members.length})`, ` title="${esc(label)}"`)
-      : rcsCell(i, 'td', cls(k), k === 'projetes' ? total(all) : k === 'prevus' && planned.length ? total(planned.reduce((n, v) => n + v, 0)) : '')).join('');
-    return `<tr class="grp">${info}${days}</tr>`;
-  };
-  const grouped = (members, level, path) => {
-    const key = groupBy[level];
-    if (!key) return members.map(person).join('');
-    const groups = new Map();
-    for (const r of members) {
-      const v = String(state.info?.[r]?.[key] ?? '').trim();
-      groups.set(v, [...(groups.get(v) || []), r]);
-    }
-    return [...groups].sort(([a], [b]) => !a - !b || a.localeCompare(b, 'fr', {numeric: true})).map(([v, list]) => {
-      const here = `${path}/${key}=${v}`;
-      return groupRow(list, level, here, key, v) + (closedGroups.has(here) ? '' : grouped(list, level + 1, here));
-    }).join('');
-  };
-  const rows = grouped(names, 0, '');
+  }).join('');
   $('#grid').innerHTML = $('#sgrid').innerHTML = head + rows;
   showMonth();
 }
@@ -656,21 +623,11 @@ for (const el of [$('#grid'), $('#sgrid')]) {
   el.parentElement.addEventListener('scroll', e => { const box = e.currentTarget; if (box.offsetWidth) scrolled.set(box, box.scrollLeft); }, {passive: true});
   new ResizeObserver(showMonth).observe(el.parentElement);
   el.addEventListener('click', e => {
-    const gb = e.target.closest('button.gb'), gt = e.target.closest('button.gt');
-    if (gb) {
-      const k = gb.dataset.group;
-      groupBy = groupBy.includes(k) ? groupBy.filter(x => x !== k) : [...groupBy, k];
-      closedGroups.clear();
-      try { localStorage.setItem(GROUP_STORE, JSON.stringify(groupBy)); } catch (err) {}
+    if (e.target.closest('button.fold')) {
+      folded = !folded;
+      try { localStorage.setItem(FOLD_STORE, folded ? '1' : '0'); } catch (err) {}
       renderGrid();
-      el.querySelector(`button.gb[data-group="${k}"]`)?.focus({preventScroll: true});
-      return;
-    }
-    if (gt) {
-      const path = gt.dataset.path;
-      closedGroups.has(path) ? closedGroups.delete(path) : closedGroups.add(path);
-      renderGrid();
-      [...el.querySelectorAll('button.gt')].find(x => x.dataset.path === path)?.focus({preventScroll: true});
+      el.querySelector('button.fold')?.focus({preventScroll: true});
       return;
     }
     const b = e.target.closest('button.rt');
@@ -692,14 +649,6 @@ for (const el of [$('#grid'), $('#sgrid')]) {
       (state.info[res] ||= {})[f] = e.target.value.trim();
     }
     save();
-    if (groupBy.includes(f)) { // la ligne change de groupe : on redessine, puis on revient sur la case atteinte
-      setTimeout(() => {
-        const a = document.activeElement, to = a?.matches('input.rf') ? {...a.dataset, table: a.closest('table').id} : null;
-        renderGrid();
-        if (to) [...document.querySelectorAll(`#${to.table} input.rf[data-f="${to.f}"]`)].find(x => x.dataset.res === to.res)?.focus();
-      });
-      return;
-    }
     // pas de nouveau rendu : le curseur passe à la case suivante
     for (const input of document.querySelectorAll(`input.rf[data-f="${f}"]`)) if (input.dataset.res === res) input.value = rcsValue(res, f);
   });
