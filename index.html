@@ -191,7 +191,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.47 · test</span>
+  <span class="brand-ver">v0.0.48 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -1166,8 +1166,9 @@ function drawLinks() {
     const x1 = fromEnd ? a.r : a.l, x2 = toStart ? b.l : b.r, out = x1 + (fromEnd ? 8 : -8), into = x2 + (toStart ? -8 : 8);
     const mid = a.y + (b.y > a.y ? 1 : -1) * Math.abs(b.y - a.y) / 2;
     const ca = (a.l + a.r) / 2, cb = (b.l + b.r) / 2, down = b.y > a.y ? 1 : -1;
-    const d = l.type === 'FD' && b.ms && cb >= x1 - 2 ? `M${x1} ${a.y}H${cb}V${b.y - down * 8}`
-      : l.type === 'FD' && into >= out ? `M${x1} ${a.y}H${into}V${b.y}H${x2}` : `M${x1} ${a.y}H${out}V${mid}H${into}V${b.y}H${x2}`;
+    // la cassure se fait tout de suite après la barre d'origine, puis la flèche file à l'horizontale vers sa cible
+    const d = l.type === 'FD' && into >= out ? `M${x1} ${a.y}H${out}V${b.y}H${x2}`
+      : l.type === 'FD' && b.ms && cb >= x1 - 2 ? `M${x1} ${a.y}H${cb}V${b.y - down * 8}` : `M${x1} ${a.y}H${out}V${mid}H${into}V${b.y}H${x2}`;
     const hit = SVG('path', {d, class: 'hit', 'data-from': l.id, 'data-to': t.id});
     const title = SVG('title', {}); title.textContent = `${l.type}${l.lag ? (l.lag > 0 ? ' +' : ' ') + l.lag + ' j' : ''} — cliquer pour supprimer`;
     hit.append(title);
