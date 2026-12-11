@@ -85,7 +85,11 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .map{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:8px 0}.map label{display:flex;flex-direction:column;gap:2px}
 /* tableur à gauche, aperçu Gantt à droite, lignes alignées */
 #split{display:flex;align-items:flex-start;max-height:68vh;overflow-y:auto;border:1px solid var(--line);border-radius:8px;--sy:0px}
-#left{flex:none;width:64%;min-width:320px;max-width:85%;overflow-x:auto;resize:horizontal;border-right:3px solid #d3d8df}
+#left{flex:none;width:64%;min-width:320px;max-width:85%;overflow-x:auto}
+#sash{flex:none;align-self:stretch;width:9px;margin:0 -3px 0 -3px;position:relative;z-index:6;cursor:col-resize;touch-action:none;background:linear-gradient(#d3d8df,#d3d8df) center/3px 100% no-repeat}
+#sash::after{content:"";position:absolute;top:50%;left:1px;width:7px;height:34px;transform:translateY(-50%);border-radius:4px;background:#fff;border:1px solid #b6bec9;background-image:linear-gradient(90deg,transparent 2px,#9aa3af 2px,#9aa3af 3px,transparent 3px,transparent 4px,#9aa3af 4px,#9aa3af 5px,transparent 5px)}
+#sash:hover,#sash.drag{background:linear-gradient(var(--accent),var(--accent)) center/3px 100% no-repeat}
+#split[data-panel=off] #sash{display:none}
 #right{flex:1;min-width:0;overflow-x:auto}
 /* le choix de position est un onglet accroché au-dessus du Gantt */
 .gantt-head{position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 10px;min-height:32px}
@@ -162,7 +166,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 #resMenu{position:fixed;z-index:50;min-width:190px;max-height:260px;overflow:auto;padding:4px;border:1px solid var(--line);border-radius:8px;background:#fff;box-shadow:0 6px 20px rgba(0,0,0,.15);display:flex;flex-direction:column;gap:2px}
 #resMenu button{border:0;background:none;text-align:left;padding:5px 8px;border-radius:5px;font-size:12.5px;color:var(--ink)}#resMenu button:hover{background:var(--fill)}#resMenu p{margin:4px 8px;font-size:12px;color:var(--mute)}
 #resMenu input{margin-top:2px;padding:5px 8px;border:1px solid var(--line);border-radius:5px;font-size:12.5px}.g-date{padding-left:14px!important}
-#split[data-panel=off] #left{width:100%!important;max-width:100%;border:0;resize:none}#split[data-panel=off] #right{display:none}
+#split[data-panel=off] #left{width:100%!important;max-width:100%;border:0}#split[data-panel=off] #right{display:none}
 #tasks th{transform:translateY(var(--sy))}#tasks td select{min-width:52px}
 #tasks th,#tasks td{padding:4px 6px}#tasks th{height:36px}#tasks tr{height:33px}
 #gantt{min-width:max(380px,var(--w,0px));font-size:10.5px}
@@ -184,7 +188,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .g-day{text-align:center;padding-left:0!important}.g-day.off{color:#fff;background:#4b5563}
 #tabs{display:flex;align-items:flex-end;justify-content:space-between;gap:6px;margin-left:auto}#zoomSeg[hidden]{display:none}#zoomSeg button{padding-left:7px;padding-right:7px}
 .g-week{position:absolute;top:19px;font-size:9.5px;color:#9ca3af;white-space:nowrap;padding-left:2px}
-@media (max-width:900px){#split{display:block}#left{width:100%!important;max-width:100%;resize:none;border-right:0}}
+@media (max-width:900px){#split{display:block}#left{width:100%!important;max-width:100%}#sash{display:none}}
 </style>
 </head>
 <body>
@@ -202,7 +206,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.57 · test</span>
+  <span class="brand-ver">v0.0.58 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="macro" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
@@ -222,6 +226,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
   <div id="split">
     <div id="left"><table id="tasks"></table>
       <button id="bAddEnd" class="add-end">＋ Ajouter une ligne</button></div>
+    <div id="sash" role="separator" aria-orientation="vertical" aria-label="Agrandir ou réduire l'aperçu (glisser ; double-clic pour rétablir)" title="Glisser pour agrandir ou réduire l'aperçu · double-clic : taille d'origine" tabindex="0"></div>
     <div id="right"><div id="gantt"></div>
       <div id="rcsPane">
         <table id="sgrid"></table>
@@ -1428,7 +1433,31 @@ $('#gantt').addEventListener('click', e => {
 $('#split').addEventListener('scroll', e => e.target.id === 'split' && e.target.style.setProperty('--sy', e.target.scrollTop + 'px'), true);
 new ResizeObserver(align).observe($('#tasks'));
 // un seul volet à droite du tableur : Gantt, RCS ou rien ; son onglet commence à son bord gauche
-const PANEL_KEY = 'ppr.panel';
+const PANEL_KEY = 'ppr.panel', SASH_KEY = 'ppr.lw';
+// séparateur entre le tableur et l'aperçu : on le glisse (ou ← → au clavier) ; double-clic pour revenir à la taille d'origine
+{
+  const left = $('#left'), sash = $('#sash'), split = $('#split');
+  const setW = w => {
+    const total = split.clientWidth, max = Math.max(320, total - 200);
+    w = Math.round(Math.min(max, Math.max(320, w))); left.style.width = w + 'px'; left.style.maxWidth = 'none';
+    try { localStorage.setItem(SASH_KEY, String(w / total)); } catch (e) {}
+    return w;
+  };
+  const reset = () => { left.style.width = ''; left.style.maxWidth = ''; try { localStorage.removeItem(SASH_KEY); } catch (e) {} };
+  try { const r = parseFloat(localStorage.getItem(SASH_KEY)); if (r > 0 && r < 1) setTimeout(() => setW(r * split.clientWidth)); } catch (e) {}
+  sash.addEventListener('pointerdown', e => {
+    e.preventDefault(); sash.setPointerCapture(e.pointerId); sash.classList.add('drag');
+    const x0 = e.clientX, w0 = left.getBoundingClientRect().width;
+    const move = ev => setW(w0 + ev.clientX - x0);
+    const up = () => { sash.classList.remove('drag'); sash.removeEventListener('pointermove', move); sash.removeEventListener('pointerup', up); sash.removeEventListener('pointercancel', up); };
+    sash.addEventListener('pointermove', move); sash.addEventListener('pointerup', up); sash.addEventListener('pointercancel', up);
+  });
+  sash.addEventListener('dblclick', reset);
+  sash.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault(); setW(left.getBoundingClientRect().width + (e.key === 'ArrowRight' ? 40 : -40));
+  });
+}
 function placeTabs() {
   const seg = $('#tabs'), head = seg.parentElement;
   seg.style.position = seg.style.left = seg.style.width = '';
