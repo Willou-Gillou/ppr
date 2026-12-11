@@ -120,6 +120,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .g-row.ms .g-handle.s{margin-left:-19px}.g-row.ms .g-handle.e{margin-left:9px}.g-row.ms .g-date{padding-left:24px!important}
 .ms-mark{color:var(--phase);font-size:10px;text-align:center}
 .g-row:not(.g-phase):not(.ms) .g-bar{top:calc(50% - 7px);height:14px}
+.g-done,.g-rest{position:absolute;top:0;bottom:0;border-radius:inherit;pointer-events:none}.g-done{left:0;background:rgba(0,0,0,.3)}.g-rest{right:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.38) 0 3px,transparent 3px 6px)}
 .g-n{position:absolute;inset:0;overflow:hidden;text-align:center;line-height:14px;font-size:9px;font-weight:700;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.5);white-space:nowrap;pointer-events:none}
 #tasks tr.sel td{background:#fbdcd8!important}
 /* présentation façon Excel : quadrillage, lignes serrées, cellule active encadrée */
@@ -188,7 +189,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.43 · test</span>
+  <span class="brand-ver">v0.0.44 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -1096,17 +1097,19 @@ function renderGantt() {
   }
   box.style.setProperty('--off', bands.length ? `linear-gradient(90deg,${bands.join()})` : 'none');
   measure.font = '10.5px ' + getComputedStyle(box).fontFamily;
-  const row = (label, s, e, cls, color, zones = '', id = '', n = 0) => {
+  const row = (label, s, e, cls, color, zones = '', id = '', n = 0, prog = null) => {
     const ms = cls === 'ms', left = ms ? pct(addDays(parse(s), 1)) : pct(parse(s)), width = ms ? 0 : pct(addDays(parse(e), 1)) - left;
     if (ms) label += ` · ${frDay(s).slice(0, 5)}`;
+    else if (prog !== null) label += ` · ${prog} %`;
+    const bw = width / 100 * paneWidth, p = Math.max(0, Math.min(100, prog || 0));
     const room = measure.measureText(label).width + (ms ? 28 : 18), x = v => v / 100 * paneWidth;
     const tag = paneWidth - x(left + width) >= room ? `<span class="g-date" style="left:${left + width}%">${esc(label)}</span>`
       : x(left) >= room ? `<span class="g-date before" style="right:${100 - left}%">${esc(label)}</span>` : '';
-    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:${color}"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar${ms ? ' g-ms' : ''}" title="${esc(label)}${ms ? '' : ` : ${frDay(s)} → ${frDay(e)}`}" style="left:${left}%${ms ? '' : `;width:${width}%`}">${id && !cls ? `${n * px * 1.4 >= 14 ? `<span class="g-n">${n}j</span>` : ''}<i class="g-grip l"></i><i class="g-grip r"></i>` : ''}</div>${id ? `<i class="g-handle s" style="left:${left}%" title="Relier depuis le début"></i><i class="g-handle e" style="left:${left + width}%" title="Relier depuis la fin"></i>` : ''}${tag}</div></div>`;
+    return `<div class="g-row ${cls}" data-id="${id}" style="--phase:${color}"><div class="g-name" title="${esc(label)}">${esc(label)}</div><div class="g-track">${zones}<div class="g-bar${ms ? ' g-ms' : ''}" title="${esc(label)}${ms ? '' : ` : ${frDay(s)} → ${frDay(e)}`}" style="left:${left}%${ms ? '' : `;width:${width}%`}">${id && !cls ? `${prog !== null ? `<span class="g-done" style="width:${p}%"></span><span class="g-rest" style="left:${p}%"></span>` : ''}${bw >= 14 ? `<span class="g-n">${n}j</span>` : ''}<i class="g-grip l"></i><i class="g-grip r"></i>` : ''}</div>${id ? `<i class="g-handle s" style="left:${left}%" title="Relier depuis le début"></i><i class="g-handle e" style="left:${left + width}%" title="Relier depuis la fin"></i>` : ''}${tag}</div></div>`;
   };
   const wbs = numbering(list), color = phaseColors(list), parents = [];
   box.innerHTML = `<div class="g-row g-axis"><div class="g-name">Tâche</div><div class="g-track">${axis}</div></div>` +
-    row(state.project, all.start, all.end, 'g-phase', '#374151') +
+    row(state.project, all.start, all.end, 'g-phase', '#374151', '', '', 0, all.progress) +
     visible().map(({t, i, sum}, n, shown) => {
       const x = sum ? summary(list, i) : null, d = sum ? [x.start, x.end] : workDays(t);
       // une zone par tâche mère englobante ; elle se referme sur sa dernière ligne visible
@@ -1117,7 +1120,7 @@ function renderGantt() {
         return `<div class="g-zone${next <= z.level ? ' last' : ''}" style="left:${left}%;width:${width}%;color:${color[i]}"></div>`;
       }).join('');
       if (sum && !t.collapsed) parents.push({level: t.level, s: d[0], e: d.at(-1)});
-      return row(`${wbs[i]} ${t.activity}`, d[0], d.at(-1), sum ? 'g-phase' : t.ms ? 'ms' : '', color[i], zones, t.id, t.days);
+      return row(`${wbs[i]} ${t.activity}`, d[0], d.at(-1), sum ? 'g-phase' : t.ms ? 'ms' : '', color[i], zones, t.id, t.days, t.ms ? null : sum ? x.progress : t.progress);
     }).join('');
   align();
 }
