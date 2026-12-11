@@ -140,7 +140,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 #tasks .proj td{height:28px}
 #tasks tr:not(.proj) td:is(:nth-child(6),:nth-child(8),:nth-child(9)),#tasks tr:not(.proj) td:is(:nth-child(6),:nth-child(8),:nth-child(9)) input{text-align:center}
 /* « % » à l'intérieur de la case de progression */
-#tasks .pc{position:relative;display:block}#tasks .pc::after{content:"%";position:absolute;right:calc(50% - 22px);top:50%;transform:translateY(-50%);color:var(--mute);pointer-events:none}#tasks .pc input{padding-right:2px}
+#tasks .pc{position:relative;display:block}#tasks .pc::after{content:"%";position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--mute);pointer-events:none}#tasks tr:not(.proj) td .pc input{text-align:right;padding-right:24px}#tasks tr.sum td:nth-child(9){text-align:right;padding-right:10px}
 #tasks input[type=number]{appearance:textfield;-moz-appearance:textfield}#tasks input[type=number]::-webkit-inner-spin-button{display:none}
 .dt{display:flex;align-items:center;position:relative}
 #tasks td:has(>.dt){padding:0}#tasks td .dt input[data-f=start]{width:90px;flex:1}
@@ -153,7 +153,14 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 .g-row:hover .g-handle{opacity:1}
 @media (hover:none){.g-handle{opacity:1}}
 .g-tip{position:fixed;z-index:20;pointer-events:none;background:#111827;color:#fff;font-size:11px;padding:4px 8px;border-radius:6px;white-space:nowrap}
-#tasks td input.lk{width:84px}#tasks td input[data-f=resource]{min-width:96px}.g-date{padding-left:14px!important}
+#tasks td input.lk{width:84px}#tasks td.rs{display:table-cell;white-space:normal;min-width:215px;padding-top:2px;padding-bottom:2px}#tasks td.rs .chips{display:contents}
+#tasks .chip{display:inline-flex;align-items:center;gap:3px;margin:1px 3px 1px 0;padding:0 3px 0 8px;border:1px solid #9db4d6;border-radius:999px;background:#eaf1fb;color:#1f3a63;font-size:12px;line-height:18px;white-space:nowrap}
+#tasks .chip button{border:0;background:none;padding:0 4px;color:#5b7299;font-size:13px;line-height:16px;border-radius:50%}#tasks .chip button:hover{background:#c9d9f0;color:#102a4c}
+#tasks td.rs input[data-f=resource]{width:28px;min-width:28px;border:0;background:transparent;padding:0 2px}
+#tasks .rs-add{width:20px;height:20px;padding:0;border:1px dashed #9aa3af;border-radius:50%;background:#fff;color:#4b5563;line-height:1;font-size:14px;vertical-align:middle}#tasks .rs-add:hover{border-color:var(--accent);color:var(--accent)}
+#resMenu{position:fixed;z-index:50;min-width:190px;max-height:260px;overflow:auto;padding:4px;border:1px solid var(--line);border-radius:8px;background:#fff;box-shadow:0 6px 20px rgba(0,0,0,.15);display:flex;flex-direction:column;gap:2px}
+#resMenu button{border:0;background:none;text-align:left;padding:5px 8px;border-radius:5px;font-size:12.5px;color:var(--ink)}#resMenu button:hover{background:var(--fill)}#resMenu p{margin:4px 8px;font-size:12px;color:var(--mute)}
+#resMenu input{margin-top:2px;padding:5px 8px;border:1px solid var(--line);border-radius:5px;font-size:12.5px}.g-date{padding-left:14px!important}
 #split[data-panel=off] #left{width:100%!important;max-width:100%;border:0;resize:none}#split[data-panel=off] #right{display:none}
 #tasks th{transform:translateY(var(--sy))}#tasks td select{min-width:52px}
 #tasks th,#tasks td{padding:4px 6px}#tasks th{height:36px}#tasks tr{height:33px}
@@ -193,7 +200,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.49 · test</span>
+  <span class="brand-ver">v0.0.50 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -359,13 +366,16 @@ function save() {
   catch (e) { alert('Sauvegarde locale impossible : pense à exporter en JSON.'); }
 }
 
+// ressources d'une tâche : plusieurs possibles, séparées par « ; »
+const resList = r => String(r ?? '').split(';').map(x => x.trim()).filter(Boolean);
+const allResources = () => [...new Set(state.tasks.flatMap(t => resList(t.resource)))].sort((a, b) => a.localeCompare(b, 'fr'));
 // ressource|date -> {v: charge, a: activités}
 function cells(tasks) {
   const m = new Map();
   for (const t of leaves(tasks)) {
-    if (t.ms || !t.load || !String(t.resource).trim()) continue; // un jalon ne charge personne
-    for (const d of workDays(t)) {
-      const k = t.resource + '|' + d, c = m.get(k) || {v:0, a:[]};
+    if (t.ms || !t.load) continue; // un jalon ne charge personne
+    for (const r of resList(t.resource)) for (const d of workDays(t)) {
+      const k = r + '|' + d, c = m.get(k) || {v:0, a:[]};
       c.v = Math.round((c.v + t.load) * 1e6) / 1e6; c.a.push(t.activity); m.set(k, c);
     }
   }
@@ -505,7 +515,7 @@ function renderTasks() {
         const x = summary(state.tasks, i);
         return `<tr class="sum${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td></td><td>${frDay(x.start)}</td><td>${x.days}</td><td>${frDay(x.end)}</td><td>${num(x.load)}</td><td>${x.progress} %</td>${links}</tr>`;
       }
-      return `<tr class="${t.ms ? 'ms' : ''}${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td>${field(t,'resource','text')}</td>
+      return `<tr class="${t.ms ? 'ms' : ''}${selected.has(t.id) ? ' sel' : ''}" data-row="${t.id}" style="--phase:${color[i]}">${head}<td class="rs"><span class="chips">${resList(t.resource).map(r => `<span class="chip">${esc(r)}<button data-rm="${t.id}" data-name="${esc(r)}" tabindex="-1" title="Retirer ${esc(r)}" aria-label="Retirer ${esc(r)}">×</button></span>`).join('')}</span><input data-id="${t.id}" data-f="resource" value="" size="5" aria-label="Ajouter une ressource"><button class="rs-add" data-add="${t.id}" tabindex="-1" title="Ajouter ou choisir une ressource" aria-label="Ajouter ou choisir une ressource">+</button></td>
       <td><div class="dt"><input data-id="${t.id}" data-f="start" value="${frDay(t.start)}" inputmode="numeric" placeholder="JJ/MM/AAAA" aria-label="Début"><button class="cal" data-cal="${t.id}" tabindex="-1" title="Choisir dans le calendrier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4"/></svg></button><input type="date" class="pick" data-pick="${t.id}" value="${t.start}" tabindex="-1" aria-hidden="true"></div></td><td>${field(t.ms ? {...t, days: 0} : t,'days','number','min="0" max="366" title="0 = jalon"')}</td>
       <td>${frDay(workDays(t).at(-1))}</td>
       <td>${t.ms ? '—' : `<input class="ld" data-id="${t.id}" data-f="load" inputmode="decimal" value="${num(t.days * t.load)}" aria-label="Effort en jours">`}</td>
@@ -550,7 +560,7 @@ function activities(r, ref) {
   for (const [tasks, key] of [[state.tasks, 'now'], [ref ? ref.tasks : [], 'old']]) {
     const wbs = numbering(tasks);
     for (const t of leaves(tasks)) {
-      if (t.ms || !t.load || t.resource !== r) continue;
+      if (t.ms || !t.load || !resList(t.resource).includes(r)) continue;
       const a = list.get(t.id) || {name: `${wbs[tasks.indexOf(t)]} ${t.activity}`, now: new Map(), old: new Map()};
       for (const d of workDays(t)) a[key].set(d, {v: t.load, a: [t.activity]});
       list.set(t.id, a);
@@ -729,6 +739,10 @@ function applyField(el) {
     if (n <= 0) t.ms = true; else delete t.ms; // durée 0 = jalon
     t.days = Math.min(366, Math.max(1, n));
   }
+  else if (f === 'resource') { // le texte saisi s'ajoute aux ressources de la tâche
+    const add = resList(el.value);
+    if (add.length) t.resource = [...new Set([...resList(t.resource), ...add])].join('; ');
+  }
   else if (f === 'progress') t.progress = Math.min(100, Math.max(0, +el.value || 0));
   else if (f === 'load') {
     const v = number(el.value.replace(/j\s*$/i, ''));
@@ -767,6 +781,49 @@ $('#tasks').addEventListener('change', e => {
   if (el.dataset.f === 'preds' || el.dataset.f === 'succs') return attempt(() => applyField(el));
   applyField(el);
   commit();
+});
+
+// pastilles de ressources : × retire, + ouvre la liste des ressources existantes (ou en crée une)
+function closeResMenu() { $('#resMenu')?.remove(); }
+function setResources(id, names) {
+  const t = state.tasks.find(t => t.id === id);
+  if (t) { t.resource = [...new Set(names)].join('; '); commit(); }
+}
+$('#tasks').addEventListener('click', e => {
+  const rm = e.target.closest('button[data-rm]'), add = e.target.closest('button[data-add]');
+  if (rm) {
+    const id = +rm.dataset.rm, t = state.tasks.find(t => t.id === id);
+    return setResources(id, resList(t.resource).filter(r => r !== rm.dataset.name));
+  }
+  if (!add) return;
+  const had = $('#resMenu')?.dataset.id === add.dataset.add;
+  closeResMenu();
+  if (had) return;
+  const id = +add.dataset.add, t = state.tasks.find(t => t.id === id), mine = resList(t.resource);
+  const menu = document.createElement('div');
+  menu.id = 'resMenu'; menu.dataset.id = id; menu.setAttribute('role', 'menu');
+  const others = allResources().filter(r => !mine.includes(r));
+  menu.innerHTML = (others.length ? others.map(r => `<button role="menuitem" data-pick-res="${esc(r)}">${esc(r)}</button>`).join('') : '<p>Aucune autre ressource</p>') +
+    '<input placeholder="Nouvelle ressource…" aria-label="Nouvelle ressource">';
+  document.body.append(menu);
+  const r = add.getBoundingClientRect();
+  menu.style.left = Math.min(r.left, innerWidth - menu.offsetWidth - 8) + 'px';
+  menu.style.top = Math.min(r.bottom + 4, innerHeight - menu.offsetHeight - 8) + 'px';
+  menu.querySelector('input').focus();
+  const pick = names => { closeResMenu(); setResources(id, [...mine, ...names]); };
+  menu.onclick = ev => { const b = ev.target.closest('button[data-pick-res]'); if (b) pick([b.dataset.pickRes]); };
+  menu.querySelector('input').onkeydown = ev => {
+    if (ev.key === 'Enter') { ev.preventDefault(); const v = resList(ev.target.value); if (v.length) pick(v); }
+    else if (ev.key === 'Escape') closeResMenu();
+  };
+});
+addEventListener('pointerdown', e => { if (!e.target.closest('#resMenu, button[data-add]')) closeResMenu(); });
+// Retour arrière dans la case vide : retire la dernière pastille
+$('#tasks').addEventListener('keydown', e => {
+  const el = e.target;
+  if (e.key !== 'Backspace' || el.dataset.f !== 'resource' || el.value) return;
+  const t = state.tasks.find(t => t.id === +el.dataset.id), list = resList(t?.resource);
+  if (list.length) { e.preventDefault(); setResources(t.id, list.slice(0, -1)); $(`#tasks input[data-id="${t.id}"][data-f="resource"]`)?.focus(); }
 });
 
 // applique une modification ; si les liens déplacent d'autres tâches (hors « direct »), l'annonce et demande l'accord
@@ -1014,7 +1071,7 @@ $('#bCsv').onclick = () => {
   const months = rcsMonths(state.tasks), end = Date.UTC(months.at(-1).getUTCFullYear(), 11, 31);
   for (let d = months[0]; d <= end; d = addDays(d, 1)) days.push(iso(d));
   const q = s => { s = String(s); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
-  const names = [...new Set(state.tasks.filter(t => !t.ms).map(t => t.resource).filter(r => String(r).trim()))].sort();
+  const names = [...new Set(state.tasks.filter(t => !t.ms).flatMap(t => resList(t.resource)))].sort();
   const text = s => s.replace('<br>', ' ');
   const rows = [[...RCS_COLS.map(c => q(text(c[1]))), ...days.map(d => d.split('-').reverse().join('/'))].join(';'),
     ...names.map(r => {
