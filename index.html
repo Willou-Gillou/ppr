@@ -60,6 +60,8 @@ button.add-end{display:block;width:100%;border:0;border-radius:0;background:none
 :is(#grid,#sgrid) .d{min-width:26px}
 :is(#grid,#sgrid) .c{position:sticky;left:var(--l);z-index:1;width:var(--w);min-width:var(--w);max-width:var(--w);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:2px}
 :is(#grid,#sgrid) .res{text-align:left;padding-left:8px}
+:is(#grid,#sgrid) button.rt{border:0;background:none;padding:0;width:18px;color:var(--accent);font:inherit;text-align:left}
+:is(#grid,#sgrid) tr.sub td.c{background:#f7f8fa;color:#4b5563}:is(#grid,#sgrid) tr.sub td.res{padding-left:26px}
 :is(#grid,#sgrid) th.c{background:#c6e4f2;z-index:3;white-space:normal;line-height:1.2;vertical-align:middle;text-align:center;padding:3px 2px}
 :is(#grid,#sgrid) th.c.id{background:#f9cd45}
 :is(#grid,#sgrid) .proj-j{border-right:2px solid #111}
@@ -177,7 +179,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.35 · test</span>
+  <span class="brand-ver">v0.0.36 · test</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -504,13 +506,30 @@ function renderVersions(keep) {
 
 // colonnes du RCS, dans l'ordre du fichier Excel : clé, titre, largeur
 const RCS_COLS = [
-  ['nom', 'Nom/Prénom intervenant', 150], ['isp', 'ISP', 60], ['profil', 'Profil requis', 90], ['lot', 'Lot', 44], ['ville', 'Ville d\'intervention', 112],
+  ['nom', 'Nom/Prénom intervenant', 200], ['isp', 'ISP', 60], ['profil', 'Profil requis', 90], ['lot', 'Lot', 44], ['ville', 'Ville d\'intervention', 112],
   ['irequest', 'N° iRequest', 78], ['reseau', 'N° réseau', 72], ['activite', 'N° activité<br>réseau', 76], ['prevus', 'Nb J total<br>prévus', 60], ['projetes', 'Nb J total<br>Projetés', 60]
 ];
 let frozenWidth = 0; // place prise par ces colonnes
 const RCS_VARS = RCS_COLS.map(([, , w]) => { const css = `--l:${frozenWidth}px;--w:${w}px`; frozenWidth += w; return css; });
 const rcsValue = (r, key) => key === 'prevus' ? (state.planned?.[r] >= 0 ? num(state.planned[r]) : '') : state.info?.[r]?.[key] ?? '';
 const rcsCell = (i, tag, cls, html, extra = '') => `<${tag} class="c ${cls}" style="${RCS_VARS[i]}"${extra}>${html}</${tag}>`;
+
+const openRes = new Set(); // personnes dépliées dans le RCS
+
+// tâches d'une personne, une par activité (celles de la version comparée comprises)
+function activities(r, ref) {
+  const list = new Map();
+  for (const [tasks, key] of [[state.tasks, 'now'], [ref ? ref.tasks : [], 'old']]) {
+    const wbs = numbering(tasks);
+    for (const t of leaves(tasks)) {
+      if (t.ms || !t.load || t.resource !== r) continue;
+      const a = list.get(t.id) || {name: `${wbs[tasks.indexOf(t)]} ${t.activity}`, now: new Map(), old: new Map()};
+      for (const d of workDays(t)) a[key].set(d, {v: t.load, a: [t.activity]});
+      list.set(t.id, a);
+    }
+  }
+  return [...list.values()];
+}
 
 function renderGrid() {
   const ref = reference(), now = cells(state.tasks), old = ref ? cells(ref.tasks) : null;
@@ -548,12 +567,29 @@ function renderGrid() {
       return tds + `<td class="recap">${total(sum)}</td>`;
     }).join('');
     const fields = RCS_COLS.map(([key, title], i) => {
-      if (key === 'nom') return rcsCell(i, 'td', 'res', esc(r), ` title="${esc(r)}"`);
+      if (key === 'nom') return rcsCell(i, 'td', 'res', `<button class="rt" data-open="${esc(r)}" aria-expanded="${openRes.has(r)}" title="${openRes.has(r) ? 'Masquer' : 'Voir'} les activités">${openRes.has(r) ? '▾' : '▸'}</button>${esc(r)}`, ` title="${esc(r)}"`);
       if (key === 'projetes') return rcsCell(i, 'td', 'proj-j', total(all));
       const label = `${title.replace('<br>', ' ')} : ${r}`;
       return rcsCell(i, 'td', cls(key), `<input class="rf" data-res="${esc(r)}" data-f="${key}" value="${esc(String(rcsValue(r, key)))}"${key === 'prevus' ? ' inputmode="decimal"' : ''} aria-label="${esc(label)}">`);
     }).join('');
-    return `<tr>${fields}${body}</tr>`;
+    const row = `<tr>${fields}${body}</tr>`;
+    if (!openRes.has(r)) return row;
+    return row + activities(r, ref).map(a => {
+      let sum = 0;
+      const days = blocks.map(m => {
+        let month = 0;
+        const tds = m.days.map(d => {
+          const c = a.now.get(iso(d)), diff = ref ? kind(a.old.get(iso(d)), c) : '';
+          if (c) month += c.v;
+          return `<td class="d${isOff(d) ? ' off' : ''}${diff ? ' ' + diff : ''}">${c ? num(Math.round(c.v * 100) / 100) : ''}</td>`;
+        }).join('');
+        sum += month;
+        return tds + `<td class="recap">${total(month)}</td>`;
+      }).join('');
+      const info = RCS_COLS.map(([key], i) => key === 'nom' ? rcsCell(i, 'td', 'res', esc(a.name), ` title="${esc(a.name)}"`)
+        : rcsCell(i, 'td', cls(key), key === 'projetes' ? total(sum) : '')).join('');
+      return `<tr class="sub">${info}${days}</tr>`;
+    }).join('');
   }).join('');
   $('#grid').innerHTML = $('#sgrid').innerHTML = head + rows;
   showMonth();
@@ -573,6 +609,14 @@ function showMonth() {
 for (const el of [$('#grid'), $('#sgrid')]) {
   el.parentElement.addEventListener('scroll', e => { const box = e.currentTarget; if (box.offsetWidth) scrolled.set(box, box.scrollLeft); }, {passive: true});
   new ResizeObserver(showMonth).observe(el.parentElement);
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button.rt');
+    if (!b) return;
+    const r = b.dataset.open;
+    openRes.has(r) ? openRes.delete(r) : openRes.add(r);
+    renderGrid();
+    [...el.querySelectorAll('button.rt')].find(x => x.dataset.open === r)?.focus({preventScroll: true});
+  });
   el.addEventListener('change', e => {
     if (!e.target.matches('input.rf')) return;
     const {res, f} = e.target.dataset;
