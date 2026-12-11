@@ -191,6 +191,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
   <h1 class="brand"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#c0392b"/><path d="M5 7.5h8M9 12h10M6.5 16.5h7" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>Planning Projet &amp; Ressources</h1>
   <div class="tools">
     <button id="bImport" disabled title="Importer un Cost Model (indisponible pour le moment)"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 18v-6M9 15l3-3 3 3"/></svg>COST MODEL</button>
+    <button id="bMacro" title="Importer un export Macro Planning (JSON)"><svg viewBox="0 0 24 24"><path d="M3 5h18M3 12h12M3 19h8M17 15l3 3 3-3M20 18v-6"/></svg>MACRO PLAN.</button>
     <button id="bLoad" title="Ouvrir un projet (JSON)"><svg viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></svg>OUVRIR</button>
     <button id="bJson" title="Sauvegarder le projet (JSON)"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>LOCAL</button>
     <button id="bCsv" disabled title="Exporter le RCS (indisponible pour le moment)"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 10h18M9 5v14M15 5v14"/></svg>RCS CSV</button>
@@ -200,8 +201,9 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver">v0.0.52 · test</span>
+  <span class="brand-ver">v0.0.53 · test</span>
   <input type="file" id="file" accept=".json" hidden>
+  <input type="file" id="macro" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
 
@@ -1083,6 +1085,42 @@ $('#bCsv').onclick = () => {
 };
 $('#bJson').onclick = () => download(`PPR_${iso(new Date())}.json`, JSON.stringify(state, null, 1), 'application/json');
 $('#bLoad').onclick = () => $('#file').click();
+// import d'un export Macro Planning : chaque couloir devient une tâche mère, ses tâches (T) et jalons (J) ses filles
+function fromMacro(m) {
+  if (!m || m.format !== 'macroplanning-planning' || !Array.isArray(m.lanes)) return null;
+  const okDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(parse(d));
+  let id = 1; const tasks = [];
+  for (const lane of m.lanes) {
+    const kids = (Array.isArray(lane.tasks) ? lane.tasks : []).filter(x => x && okDate(x.start))
+      .sort((a, b) => a.start.localeCompare(b.start) || String(a.end).localeCompare(String(b.end)));
+    if (!kids.length) continue;
+    tasks.push({id: id++, level: 1, activity: String(lane.name || 'Sans nom').replace(/\s+/g, ' ').trim(), resource: '', start: nextWork(parse(kids[0].start)) && iso(nextWork(parse(kids[0].start))), days: 1, load: 1, progress: 0});
+    for (const k of kids) {
+      const start = iso(nextWork(parse(k.start))), t = {id: id++, level: 2, activity: String(k.title || 'Tâche').replace(/\s+/g, ' ').trim(), resource: '', start, days: 1, load: 1, progress: Math.min(100, Math.max(0, Math.round(+k.pct || 0)))};
+      if (k.type === 'J') { t.ms = true; t.progress = 0; }
+      else {
+        const end = okDate(k.end) ? parse(k.end) : parse(start);
+        let n = 0, d = parse(start);
+        while (d <= end && n < 366) { n++; d = nextWork(addDays(d, 1)); }
+        t.days = Math.max(1, n);
+      }
+      tasks.push(t);
+    }
+  }
+  return tasks.length ? {project: String(m.name || 'Macro Planning'), tasks, versions: [], returns: [], next: id} : null;
+}
+$('#bMacro').onclick = () => $('#macro').click();
+$('#macro').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const s = fromMacro(JSON.parse(await f.text())); if (!s) throw 0;
+    if (state.tasks.length && !confirm('Remplacer le planning actuel par le Macro Planning importé ?')) return;
+    s.project = s.project.replace(/\s*\(\d+\)\s*$/, '');
+    s.planned = state.planned || {}; s.info = state.info || {}; s.unavail = state.unavail || [];
+    if (!valid(s)) throw 0;
+    state = s; selected.clear(); schedule(state.tasks); save(); render('');
+  } catch (err) { alert('Fichier Macro Planning invalide (export JSON du Macro Planning attendu).'); }
+};
 $('#file').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
