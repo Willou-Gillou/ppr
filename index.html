@@ -79,6 +79,15 @@ button.add-end{display:block;width:100%;border:0;border-radius:0;background:none
 :is(#grid,#sgrid) td.ok.ok,.legend .ok{background:#a8e0a0}
 :is(#grid,#sgrid) td.na.na,.legend .na{background:#8a8f98;color:#fff}
 .over{font-weight:700;text-decoration:underline}
+.vhelp{margin:0 0 8px;max-width:760px}
+.vlist{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:4px;max-width:900px}
+.vlist li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.vlist li.on{border-color:var(--accent);background:#fff6f5}
+.vlist label{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;cursor:pointer}
+.vlist .vn{font-weight:700;color:var(--ink)}.vlist .vd{color:var(--mute);font-size:11.5px}
+.vlist .vb{background:#a8e0a0;color:#14532d;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:700}
+.vlist .va{display:flex;gap:4px}.vlist .va button{padding:3px 9px;font-size:11.5px}
+.legend-groups{margin:4px 0 12px;display:flex;flex-direction:column;gap:2px}.legend-groups .bar{margin:0}.legend b{font-size:11px;color:#4b5563;min-width:170px}
 .legend span{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600}
 .mute{color:var(--mute)}
 dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);box-shadow:0 8px 32px rgba(0,0,0,.2)}dialog::backdrop{background:rgba(0,0,0,.4)}
@@ -205,7 +214,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver" id="ver">v0.1.1</span>
+  <span class="brand-ver" id="ver">v0.1.2</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -241,15 +250,18 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
 </section>
 
 <section class="view" id="v-rcs" hidden>
-  <h2>Versions</h2>
+  <h2>Versions du planning</h2>
+  <p class="mute vhelp">Une version est une photo du planning à un instant donné, par exemple celle envoyée à la planification. Enregistre-en une, puis coche-la dans la liste : le RCS colore ce qui a changé depuis.</p>
   <div class="bar">
-    <input id="vname" placeholder="Nom de la version (ex. v1 Dupont)">
-    <button id="bSnap">Figer cette version</button>
-    <label>Comparer avec <select id="ref"></select></label>
-    <button id="bValid">Marquer « validé par planif »</button>
+    <input id="vname" placeholder="Nom (ex. v1 envoyée à la planification)" aria-label="Nom de la version">
+    <button id="bSnap" class="pri">Enregistrer le planning actuel comme version</button>
   </div>
-  <div class="bar legend">
-    <span class="del">Annulation</span><span class="mod">Modification</span><span class="add">Ajout</span><span class="ret">Retour planif (clic sur une case modifiée)</span><span class="ok">Validé par planif</span><span class="na">Ressource indispo (Alt+clic sur une case)</span>
+  <ul id="vlist" class="vlist" role="radiogroup" aria-label="Version à comparer avec le planning actuel"></ul>
+  <input type="hidden" id="ref" value="">
+  <div class="legend-groups">
+    <div class="bar legend"><b>Écarts avec la version cochée</b><span class="del">Annulation</span><span class="mod">Modification</span><span class="add">Ajout</span></div>
+    <div class="bar legend"><b>Retour de la planification</b><span class="ret">Retour planif (clic sur une case modifiée)</span><span class="ok">Validé par planif (inchangé depuis la version validée)</span></div>
+    <div class="bar legend"><b>Disponibilité</b><span class="na">Ressource indispo (Alt+clic sur une case)</span></div>
   </div>
   <h2>Vue RCS</h2>
   <div class="bar"><span class="mute" id="summary"></span></div>
@@ -531,12 +543,14 @@ function renderTasks() {
 }
 
 const reference = () => state.versions[$('#ref').value] || null;
+// liste des versions : on coche celle à comparer ; chaque ligne se renomme, se valide, se supprime
 function renderVersions(keep) {
-  const sel = $('#ref'), cur = keep ?? sel.value;
-  sel.innerHTML = '<option value="">— aucune —</option>' + state.versions.map((v, i) =>
-    `<option value="${i}">${esc(v.name)}${v.validated ? ' ✓ validé par planif' : ''}</option>`).join('');
-  sel.value = state.versions[cur] ? cur : '';
-  $('#bValid').disabled = sel.value === '';
+  const ref = $('#ref'), cur = keep ?? ref.value;
+  ref.value = state.versions[cur] ? String(cur) : '';
+  const row = (i, label, meta, actions) => `<li class="${String(i) === ref.value ? 'on' : ''}"><label><input type="radio" name="vref" value="${i}"${String(i) === ref.value ? ' checked' : ''}><span class="vn">${label}</span>${meta}</label>${actions}</li>`;
+  $('#vlist').innerHTML = row('', 'Planning actuel seul', '<span class="vd">pas de comparaison</span>', '') + state.versions.map((v, i) =>
+    row(i, esc(v.name), `<span class="vd">${v.date ? 'enregistrée le ' + frDay(v.date) : ''}</span>${v.validated ? '<span class="vb">✓ Validée par la planification</span>' : ''}`,
+      `<span class="va"><button data-v="valid" data-i="${i}" aria-pressed="${!!v.validated}">${v.validated ? 'Retirer la validation' : 'Marquer validée par la planification'}</button><button data-v="rename" data-i="${i}">Renommer</button><button data-v="del" data-i="${i}" class="danger">Supprimer</button></span>`)).join('');
 }
 
 // colonnes du RCS, dans l'ordre du fichier Excel : clé, titre, largeur
@@ -1063,11 +1077,25 @@ document.addEventListener('keydown', e => {
 });
 $('#bSnap').onclick = () => {
   const name = $('#vname').value.trim() || 'v' + (state.versions.length + 1);
-  state.versions.push({name, validated:false, tasks: structuredClone(state.tasks)});
+  state.versions.push({name, validated:false, date: iso(new Date()), tasks: structuredClone(state.tasks)});
   state.returns = []; $('#vname').value = ''; save(); render(String(state.versions.length - 1));
 };
-$('#bValid').onclick = () => { const v = reference(); if (v) { v.validated = !v.validated; commit(); } };
-$('#ref').onchange = () => { state.returns = []; save(); render(); };
+$('#vlist').addEventListener('change', e => {
+  if (e.target.name !== 'vref') return;
+  $('#ref').value = e.target.value; state.returns = []; save(); render();
+});
+$('#vlist').addEventListener('click', e => {
+  const b = e.target.closest('button[data-v]'); if (!b) return;
+  const i = +b.dataset.i, v = state.versions[i]; if (!v) return;
+  if (b.dataset.v === 'valid') { v.validated = !v.validated; commit(); }
+  else if (b.dataset.v === 'rename') { const n = prompt('Nouveau nom de la version', v.name); if (n && n.trim()) { v.name = n.trim(); commit(); } }
+  else if (b.dataset.v === 'del' && confirm(`Supprimer la version « ${v.name} » ? Le planning actuel n'est pas modifié.`)) {
+    const sel = $('#ref').value;
+    state.versions.splice(i, 1); state.returns = [];
+    $('#ref').value = sel === '' || +sel === i ? '' : String(+sel > i ? +sel - 1 : +sel);
+    commit();
+  }
+});
 for (const el of [$('#grid'), $('#sgrid')]) el.addEventListener('click', e => {
   const k = e.target.dataset.k; if (!k) return;
   if (e.altKey) { // Alt+clic : la ressource est indisponible ce jour-là
