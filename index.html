@@ -205,7 +205,7 @@ dialog{border:0;border-radius:10px;padding:24px 28px;max-width:min(900px,95vw);b
     <button data-view="macro" aria-selected="false">Macro-planning (en attente)</button>
     <button data-view="rcs" aria-selected="false">RCS</button>
   </nav>
-  <span class="brand-ver" id="ver">v0.1</span>
+  <span class="brand-ver" id="ver">v0.1.1</span>
   <input type="file" id="file" accept=".json" hidden>
   <input type="file" id="cost" accept=".xlsx,.csv" hidden>
 </header>
@@ -541,11 +541,11 @@ function renderVersions(keep) {
 
 // colonnes du RCS, dans l'ordre du fichier Excel : clé, titre, largeur
 const RCS_COLS = [
-  ['nom', 'Nom/Prénom intervenant', 200], ['isp', 'ISP', 60], ['profil', 'Profil requis', 90], ['lot', 'Lot', 44], ['ville', 'Ville d\'intervention', 112],
+  ['nom', 'Nom/Prénom intervenant', 200], ['isp', 'ISP / Région', 100], ['profil', 'Profil requis', 90], ['lot', 'Lot', 44], ['ville', 'Ville d\'intervention', 112], ['cp', 'Code postal', 70],
   ['irequest', 'N° iRequest', 78], ['reseau', 'N° réseau', 72], ['activite', 'N° activité<br>réseau', 76], ['prevus', 'Nb J total<br>prévus', 60], ['projetes', 'Nb J total<br>Projetés', 60]
 ];
 // les colonnes de ISP à N° activité réseau se replient toutes ensemble
-const FOLD_KEYS = ['isp', 'profil', 'lot', 'ville', 'irequest', 'reseau', 'activite'], FOLD_STORE = 'ppr.fold';
+const FOLD_KEYS = ['isp', 'profil', 'lot', 'ville', 'cp', 'irequest', 'reseau', 'activite'], FOLD_STORE = 'ppr.fold';
 let folded = true, frozenWidth = 0, RCS_VARS = []; // place prise par les colonnes affichées
 try { folded = localStorage.getItem(FOLD_STORE) !== '0'; } catch (e) {}
 function layout() {
@@ -590,7 +590,7 @@ function renderGrid() {
   if (old) for (const k of new Set([...now.keys(), ...old.keys()])) if (kind(old.get(k), now.get(k))) changes++;
   $('#summary').textContent = old ? `${changes} case(s) modifiée(s) sur l'ensemble du planning` : '';
   const total = n => num(Math.round(n * 1e6) / 1e6);
-  const cls = key => key === 'nom' ? 'res' : key === 'projetes' ? 'proj-j' : ['isp','profil','lot','ville'].includes(key) ? 'id' : 'tot';
+  const cls = key => key === 'nom' ? 'res' : key === 'projetes' ? 'proj-j' : ['isp','profil','lot','ville','cp'].includes(key) ? 'id' : 'tot';
   const head = '<tr>' + RCS_COLS.map(([key, title], i) => rcsCell(i, 'th', cls(key) + (key === 'nom' ? ' id' : ''), key === 'nom'
     ? `${title}<br><button class="fold" aria-expanded="${!folded}" title="${folded ? 'Afficher' : 'Replier'} les colonnes ISP à N° activité réseau">${folded ? '＋ Afficher' : '－ Replier'} ISP → N° activité</button>`
     : title, ' rowspan="2"')).join('') +
